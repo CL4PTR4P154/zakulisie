@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.sites-runtime/
+.tooling/
+.env*
+!.env.example
+*.zip
+*.log
+qa-artifacts/
+
+.openai/
