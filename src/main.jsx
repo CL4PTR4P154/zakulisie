@@ -2,8 +2,8 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { GlassNav, GlassSwitch, GlassSegmented, setGlassQuality } from '@zakisheriff/liquid-glass';
 import '@zakisheriff/liquid-glass/styles.css';
-import { Camera, Layers, Settings as SettingsIcon, Sun, Moon, Link as LinkIcon, ExternalLink, Maximize2, X, RefreshCw, FileText, ShieldCheck, Download, ChevronRight, Check, WifiOff, SlidersHorizontal, CircleHelp } from 'lucide-react';
-import { loadSettings, saveSettings, validResource, initialTab, diagnosticReport } from './settings.mjs';
+import { Camera, Layers, Settings as SettingsIcon, Sun, Moon, Link as LinkIcon, ExternalLink, Maximize2, X, RefreshCw, FileText, ShieldCheck, ChevronRight, Check, WifiOff, SlidersHorizontal } from 'lucide-react';
+import { loadSettings, saveSettings, validResource, initialTab } from './settings.mjs';
 import './styles.css';
 const PdfPlan = React.lazy(() => import('./PdfPlan.jsx'));
 
@@ -65,12 +65,11 @@ function MediaView({ id, title, source, mode = 'page', document = false, expande
   </>;
 }
 
-function Settings({ settings, onSave, onTheme, onAppearance, states, updateAvailable, activateUpdate }) {
+function Settings({ settings, onSave, onTheme, onAppearance, updateAvailable, activateUpdate }) {
   const [draft,setDraft] = useState(settings);
   const [touched,setTouched] = useState({});
   const [notice,setNotice] = useState('');
   useEffect(()=>{ if(!notice) return; const timer=setTimeout(()=>setNotice(''),6000); return()=>clearTimeout(timer); },[notice]);
-  const [checks,setChecks] = useState({cameras:false,fullscreen:false,glass:false});
   useEffect(()=>setDraft(settings),[settings.camera1,settings.camera2,settings.plan,settings.mode1,settings.mode2]);
   const invalid = ['camera1','camera2','plan'].some(key=>draft[key].length>4096 || !validResource(draft[key]));
   const linkRef=useRef(null);
@@ -79,16 +78,6 @@ function Settings({ settings, onSave, onTheme, onAppearance, states, updateAvail
     e.preventDefault(); if(invalid) return;
     try { onSave({...settings,camera1:draft.camera1,camera2:draft.camera2,plan:draft.plan,mode1:draft.mode1,mode2:draft.mode2}); setNotice('Ссылки сохранены на этом устройстве.'); }
     catch { setNotice('Браузер не разрешил сохранить настройки. Проверьте, что доступ к хранилищу сайта включён.'); }
-  }
-  async function shareReport() {
-    const text=diagnosticReport(settings,states,checks,{agent:navigator.userAgent,standalone:matchMedia('(display-mode: standalone)').matches || navigator.standalone});
-    const file=new File([text], 'zakulisie-web-check.txt', {type:'text/plain'});
-    if(navigator.canShare?.({files:[file]})) {
-      try { await navigator.share({files:[file],title:'Проверка Закулисья на iPhone'}); return; }
-      catch(e) { if(e.name==='AbortError') return; }
-    }
-    const url=URL.createObjectURL(file); const anchor=window.document.createElement('a'); anchor.href=url; anchor.download=file.name; anchor.click(); setTimeout(()=>URL.revokeObjectURL(url),30000);
-    setNotice('Отчёт подготовлен. Адреса камер и документа в него не включены.');
   }
   return <div className="settings-stack">
     <section className="surface appearance"><div className="section-row"><Sun className="gold-icon" /><div><h2>Оформление</h2><p>Знакомый стиль, новое стекло</p></div>
@@ -115,13 +104,7 @@ function Settings({ settings, onSave, onTheme, onAppearance, states, updateAvail
       {settings.motion ? <GlassSegmented className="startup-segments" aria-label="Стартовый экран" options={['Камеры','План','Последний']} value={['cameras','plan','last'].indexOf(settings.start)} onChange={index=>onAppearance('start',['cameras','plan','last'][index])} intensity={settings.glass?2:1}/>
         : <div className="native-start" role="group" aria-label="Стартовый экран">{['Камеры','План','Последний'].map((label,index)=><button key={label} aria-pressed={settings.start===['cameras','plan','last'][index]} onClick={()=>onAppearance('start',['cameras','plan','last'][index])}>{label}</button>)}</div>}
     </section>
-    <section className="surface"><div className="section-row"><CircleHelp className="gold-icon"/><div><h2>Проверка на iPhone</h2><p>Первый этап веб-версии</p></div></div>
-      <p className="body-copy">Открытие ссылки в Safari ещё не гарантирует, что сайт разрешает показать плеер внутри приложения. Отметьте то, что удалось проверить.</p>
-      {Object.entries({cameras:'Обе трансляции видны в карточках',fullscreen:'Развёрнутый просмотр работает',glass:'Стекло и анимации работают плавно'}).map(([key,label])=><label className="check-row" key={key}><input type="checkbox" checked={checks[key]} onChange={e=>setChecks({...checks,[key]:e.target.checked})}/><span>{label}</span></label>)}
-      <button className="secondary-button" onClick={shareReport}><Download size={18}/>Отправить отчёт проверки</button>
-      <p className="field-help">В отчёте — только результаты проверки и параметры интерфейса. Ссылок и содержимого ресурсов в нём нет.</p>
-    </section>
-    <section className="surface"><div className="section-row"><FileText className="gold-icon"/><div><h2>Закулисье</h2><p>Веб-прототип · 0.2.0</p></div></div><p className="body-copy">Независимое некоммерческое приложение для удобства работы сотрудников реквизиторского цеха. Не является официальным программным продуктом театра.</p>
+    <section className="surface"><div className="section-row"><FileText className="gold-icon"/><div><h2>Закулисье</h2><p>Веб-прототип · 0.2.1</p></div></div><p className="body-copy">Независимое некоммерческое приложение для удобства работы сотрудников реквизиторского цеха. Не является официальным программным продуктом театра.</p>
       <p className="field-help">Чтобы добавить на главный экран iPhone: в Safari откройте меню «Поделиться», затем «На экран “Домой”».</p>
       {updateAvailable && <button className="secondary-button" onClick={activateUpdate}><RefreshCw size={18}/>Обновить веб-приложение</button>}
     </section>
@@ -187,7 +170,7 @@ function App() {
         <aside className="quiet-note" inert={expanded!==null || undefined}><ShieldCheck size={18}/><p>Только ваши рабочие ссылки.<br/>Добавляются в настройках этого устройства.</p></aside>
       </>}
       {tab==='plan' && <article className="surface camera-card document-card"><React.Suspense fallback={<p className="pdf-message" role="status">Открываем просмотрщик PDF…</p>}><PdfPlan source={settings.plan} expanded={expanded===2} onExpand={expand} onClose={closeViewer} onSettings={openSettings} reportState={reportState}/></React.Suspense></article>}
-      {tab==='settings' && <Settings settings={settings} onSave={persist} onTheme={value=>appearance('theme',value)} onAppearance={appearance} states={states} updateAvailable={!!update} activateUpdate={()=>{window.dispatchEvent(new Event('novat-accept-update'));update?.postMessage('ACTIVATE_UPDATE');}}/>}
+      {tab==='settings' && <Settings settings={settings} onSave={persist} onTheme={value=>appearance('theme',value)} onAppearance={appearance} updateAvailable={!!update} activateUpdate={()=>{window.dispatchEvent(new Event('novat-accept-update'));update?.postMessage('ACTIVATE_UPDATE');}}/>}
     </main>
     <div className="bottom-nav" inert={expanded!==null || undefined}>
       {settings.motion ? <StableGlassNav aria-label="Основные разделы" items={navItems} activeIndex={tabs.indexOf(tab)} onChange={selectTab} intensity={settings.glass?2:1}/>

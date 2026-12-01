@@ -1,7 +1,7 @@
 // Cache only the public app shell. Never cache camera URLs, documents, authentication or reports.
 const BASE = new URL(self.registration.scope).pathname;
 const CACHE_PREFIX = `zakulisie-${BASE}-shell-`;
-const CACHE = `${CACHE_PREFIX}v3`;
+const CACHE = `${CACHE_PREFIX}v4`;
 const SHELL = ['', 'index.html', 'theme.js', 'manifest.webmanifest', 'assets/icon-192.png', 'assets/icon-512.png'].map(path => BASE + path);
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)));
