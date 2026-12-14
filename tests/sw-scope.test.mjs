@@ -15,6 +15,8 @@ test('offline shell stays within its Pages path and ignores remote documents', a
     });
     await new Promise((resolve, reject) => listeners.install({ waitUntil: p => p.then(resolve, reject) }));
     assert.ok(cached.includes(base + 'index.html'));
+    assert.ok(cached.includes(base + 'assets/backstage-logo-mask.png'));
+    assert.ok(cached.includes(base + 'assets/backstage-icon-180.png'));
     assert.ok(cached.every(path => path.startsWith(base)));
     for (const url of ['https://camera.example/video', origin + base + 'file.pdf?token=private', ...(base === '/' ? [] : [origin + '/other-app/assets/private.js'])]) {
       listeners.fetch({ request: { method: 'GET', url }, respondWith: () => assert.fail('private or other-app resource intercepted') });

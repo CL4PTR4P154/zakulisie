@@ -9,6 +9,7 @@ GlobalWorkerOptions.workerSrc = workerUrl;
 function PdfPage({ pdf, number, width, scrollRoot }) {
   const host = useRef(null);
   const [near, setNear] = useState(false);
+  const [renderWidth, setRenderWidth] = useState(width);
   const [ratio, setRatio] = useState(1.414);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -16,17 +17,21 @@ function PdfPage({ pdf, number, width, scrollRoot }) {
     observer.observe(host.current); return () => observer.disconnect();
   }, [scrollRoot]);
   useEffect(() => {
+    const timer = setTimeout(() => setRenderWidth(width), 100);
+    return () => clearTimeout(timer);
+  }, [width]);
+  useEffect(() => {
     let cancelled = false, render;
     if (!near) { host.current?.replaceChildren(); return; }
-    if (width < 1) return;
+    if (renderWidth < 1) return;
     (async () => {
       try {
         const page = await pdf.getPage(number);
         if (cancelled) return;
         const base = page.getViewport({ scale: 1 });
         setRatio(base.height / base.width);
-        const scale = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(2200000 / (width * width * base.height / base.width)));
-        const viewport = page.getViewport({ scale: width / base.width * scale });
+        const scale = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(2200000 / (renderWidth * renderWidth * base.height / base.width)));
+        const viewport = page.getViewport({ scale: renderWidth / base.width * scale });
         const canvas = document.createElement('canvas');
         canvas.width = Math.ceil(viewport.width); canvas.height = Math.ceil(viewport.height);
         canvas.setAttribute('aria-label', `Страница ${number}`); canvas.setAttribute('role', 'img');
@@ -36,14 +41,14 @@ function PdfPage({ pdf, number, width, scrollRoot }) {
       } catch (e) { if (!cancelled && e.name !== 'RenderingCancelledException') setFailed(true); }
     })();
     return () => { cancelled = true; render?.cancel(); };
-  }, [pdf, number, width, near]);
+  }, [pdf, number, renderWidth, near]);
   return <div className="pdf-sheet" style={{ width, height: width * ratio }}>
     <div ref={host} className="pdf-canvas-host" />
     <span className="pdf-page-label">{failed ? `Не удалось отобразить страницу ${number}` : `Страница ${number}`}</span>
   </div>;
 }
 
-export default function PdfPlan({ source, expanded, onExpand, onClose, onSettings, reportState }) {
+export default function PdfPlan({ source, expanded, onExpand, onClose, onSettings }) {
   const [pdf, setPdf] = useState(null), [error, setError] = useState(''), [loading, setLoading] = useState(false);
   const [file, setFile] = useState(null), [revision, setRevision] = useState(0), [zoom, setZoom] = useState(1), [available, setAvailable] = useState(300);
   const scroller = useRef(null), input = useRef(null), close = useRef(null);
@@ -56,7 +61,7 @@ export default function PdfPlan({ source, expanded, onExpand, onClose, onSetting
   useEffect(() => {
     let cancelled = false, task;
     setPdf(null); setError(''); setLoading(!!(file || url));
-    reportState(2, file || url ? 'loading' : 'empty');
+
     if (!file && !url) return;
     (async () => {
       try {
@@ -64,8 +69,8 @@ export default function PdfPlan({ source, expanded, onExpand, onClose, onSetting
         if (cancelled) return;
         task = getDocument({ ...options, isEvalSupported: false });
         const document = await task.promise;
-        if (!cancelled) { setPdf(document); setLoading(false); reportState(2, 'loaded'); }
-      } catch { if (!cancelled) { setLoading(false); setError('Не удалось загрузить PDF напрямую. Сервер может требовать вход или запрещать загрузку с другого сайта. Откройте PDF в Safari, сохраните его в «Файлы» и выберите здесь.'); reportState(2, 'error'); } }
+        if (!cancelled) { setPdf(document); setLoading(false); }
+      } catch { if (!cancelled) { setLoading(false); setError('Не удалось загрузить PDF напрямую. Сервер может требовать вход или запрещать загрузку с другого сайта. Откройте PDF в Safari, сохраните его в «Файлы» и выберите здесь.'); } }
     })();
     return () => { cancelled = true; task?.destroy(); };
   }, [url, file, revision]);
@@ -91,9 +96,14 @@ export default function PdfPlan({ source, expanded, onExpand, onClose, onSetting
       </div>
     </div>
     <div className="pdf-zoom" role="group" aria-label="Масштаб документа">
-      <button className="icon-button" aria-label="Уменьшить документ" disabled={!pdf || zoom <= 1} onClick={() => setZoom(z => Math.max(1, z - .25))}><Minus /></button>
-      <button className="pdf-fit" disabled={!pdf} onClick={() => setZoom(1)}>{zoom === 1 ? 'По ширине' : `${Math.round(zoom * 100)} %`}</button>
-      <button className="icon-button" aria-label="Увеличить документ" disabled={!pdf || zoom >= 4} onClick={() => setZoom(z => Math.min(4, z + .25))}><Plus /></button>
+      <div className="pdf-zoom-meta"><label htmlFor="plan-scale">Масштаб</label><span className="pdf-zoom-value" aria-hidden="true">{Math.round(zoom * 100)} %</span><button className="pdf-fit" type="button" disabled={!pdf || zoom === 1} onClick={() => setZoom(1)}>По ширине</button></div>
+      <div className="pdf-scale-row">
+        <button className="icon-button" type="button" aria-label="Уменьшить документ" disabled={!pdf || zoom <= 1} onClick={() => setZoom(z => Math.max(100, Math.round(z * 100) - 25) / 100)}><Minus /></button>
+        <input id="plan-scale" className="pdf-scale-input" type="range" min="100" max="400" step="5" value={Math.round(zoom * 100)} disabled={!pdf}
+          aria-valuetext={`${Math.round(zoom * 100)} процентов`} style={{ '--zoom-progress': `${(zoom - 1) / 3 * 100}%` }}
+          onChange={event => setZoom(event.currentTarget.valueAsNumber / 100)} />
+        <button className="icon-button" type="button" aria-label="Увеличить документ" disabled={!pdf || zoom >= 4} onClick={() => setZoom(z => Math.min(400, Math.round(z * 100) + 25) / 100)}><Plus /></button>
+      </div>
     </div>
     <div ref={scroller} className="pdf-scroll" tabIndex={0} aria-label="Страницы плана сцены">
       {loading && <div className="pdf-message" role="status"><span className="loader" />Загружаем PDF…</div>}

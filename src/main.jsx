@@ -1,15 +1,19 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import ThemeSlider from './ThemeSlider.jsx';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { GlassNav, GlassSwitch, GlassSegmented, setGlassQuality } from '@zakisheriff/liquid-glass';
 import '@zakisheriff/liquid-glass/styles.css';
-import { Camera, Layers, Settings as SettingsIcon, Sun, Moon, Link as LinkIcon, ExternalLink, Maximize2, X, RefreshCw, FileText, ShieldCheck, ChevronRight, Check, WifiOff, SlidersHorizontal } from 'lucide-react';
+import { Camera, Grid2X2, Settings as SettingsIcon, Palette, ArrowLeft, Info, Video, Link as LinkIcon, ExternalLink, Maximize2, X, RefreshCw, FileText, ShieldCheck, ChevronRight, WifiOff, SlidersHorizontal } from 'lucide-react';
 import { loadSettings, saveSettings, validResource, initialTab } from './settings.mjs';
 import './styles.css';
+import './android-theme.css';
+import { visibleViewportBottom } from './viewport.mjs';
+import { OpticsBoundary, ReferenceTabs, useReferenceGlass } from './GlassNavigation.jsx';
 const PdfPlan = React.lazy(() => import('./PdfPlan.jsx'));
 
 const tabs = ['cameras','plan','settings'];
 const titles = ['Камеры','План сцены','Настройки'];
-const icons = [<Camera />, <Layers />, <SettingsIcon />];
+const icons = [<Video />, <Grid2X2 />, <SettingsIcon />];
 const navItems = titles.map((label, i) => ({label, icon: icons[i]}));
 const StableGlassNav = React.memo(GlassNav);
 const modeLabels = { empty:'Ссылка не добавлена', loading:'Открытие…', loaded:'Страница загружена', playing:'Видео воспроизводится', error:'Не удалось загрузить', waiting:'Ожидание ответа' };
@@ -21,18 +25,17 @@ function Toggle({checked,onChange,label,motion}) {
   return <label className="native-switch"><input type="checkbox" role="switch" aria-label={label} checked={checked} onChange={e=>onChange(e.target.checked)}/><span/></label>;
 }
 
-function MediaView({ id, title, source, mode = 'page', document = false, expanded, onExpand, onClose, onSettings, reportState }) {
+function MediaView({ id, title, source, mode = 'page', document = false, expanded, onExpand, onClose, onSettings }) {
   const [revision,setRevision] = useState(0);
   const [status,setStatus] = useState(source ? 'loading' : 'empty');
   const close = useRef(null);
   const activeBefore = useRef(null);
   useEffect(() => {
-    const next = source ? 'loading' : 'empty'; setStatus(next); reportState(id,next);
+    const next = source ? 'loading' : 'empty'; setStatus(next);
     if (!source) return;
     const timeout = setTimeout(() => { setStatus(s => s === 'loading' ? 'waiting' : s); },20000);
     return () => clearTimeout(timeout);
   },[source,revision]);
-  useEffect(() => { reportState(id,status); },[status]);
   useEffect(() => {
     if (!expanded) return;
     activeBefore.current = window.document.activeElement;
@@ -50,7 +53,7 @@ function MediaView({ id, title, source, mode = 'page', document = false, expande
       <IconButton label={`${title} на весь экран`} disabled={!source} onClick={()=>onExpand(id)}><Maximize2 /></IconButton>
     </header>
     <div className={`media-frame ${document ? 'document-frame' : ''} ${expanded ? 'is-expanded' : ''}`}
-      role={expanded ? 'dialog' : undefined} aria-modal={expanded ? 'true' : undefined} aria-label={expanded ? title : undefined}>
+      data-glass-skip="" role={expanded ? 'dialog' : undefined} aria-modal={expanded ? 'true' : undefined} aria-label={expanded ? title : undefined}>
       {expanded && <div className="viewer-toolbar"><span>{title}</span><button ref={close} className="icon-button" aria-label="Закрыть полный экран" onClick={onClose}><X /></button></div>}
       {!source ? <div className="empty-media"><div className="empty-symbol">{document ? <FileText /> : <Camera />}</div><p>{document ? 'Актуальный план — под рукой' : 'Всё начинается со сцены'}</p><span>{document ? 'Добавьте ссылку на документ в настройках.' : 'Добавьте ссылку, чтобы открыть трансляцию.'}</span><button className="empty-action" onClick={onSettings}>Добавить ссылку<ChevronRight size={16} /></button></div>
         : mode === 'video' && !document ? <video key={`${source}:${revision}`} src={source} controls playsInline muted autoPlay preload="metadata" onPlaying={()=>setStatus('playing')} onLoadedMetadata={()=>setStatus('loaded')} onError={()=>setStatus('error')} aria-label={title} />
@@ -65,31 +68,66 @@ function MediaView({ id, title, source, mode = 'page', document = false, expande
   </>;
 }
 
-function Settings({ settings, onSave, onTheme, onAppearance, updateAvailable, activateUpdate }) {
+const settingsGroups = [
+  [
+    { id:'appearance', title:'Оформление', description:'Тема, стекло и анимации', Icon:Palette, tone:'violet' },
+    { id:'links', title:'Ссылки', description:'Камеры и план сцены', Icon:LinkIcon, tone:'blue' },
+    { id:'behavior', title:'Поведение приложения', description:'Выбор стартового экрана', Icon:SlidersHorizontal, tone:'indigo' },
+  ], [
+    { id:'about', title:'О приложении', description:'Версия и установка на iPhone', Icon:Info, tone:'amber' },
+  ],
+];
+const settingsItems = settingsGroups.flat();
+const settingsPages = Object.fromEntries(settingsItems.map(item=>[item.id,item]));
+
+function SettingsMenu({onSelect,updateAvailable}) {
+  return <nav className="settings-stack settings-menu" aria-label="Разделы настроек">
+    {settingsGroups.map(group=><section className="surface settings-menu-group" key={group[0].id} aria-label={group[0].id==='appearance'?'Параметры':'О веб-версии'}>
+      {group.map(({id,title,description,Icon,tone})=><button type="button" className="settings-menu-row" key={id} onClick={()=>onSelect(id)}>
+        <span className={`settings-tile tone-${tone}`} aria-hidden="true"><Icon /></span>
+        <span className="settings-menu-label"><strong>{title}</strong><small>{id==='about' && updateAvailable ? 'Доступно обновление' : description}</small></span>
+        <ChevronRight className="menu-chevron" size={19} aria-hidden="true"/>
+      </button>)}
+    </section>)}
+  </nav>;
+}
+
+function AppHeader({tab,page,onBack,heading,expanded}) {
+  const section=settingsPages[page];
+  const title=section?.title ?? titles[tabs.indexOf(tab)];
+  const Icon=section?.Icon ?? [Video,Grid2X2,SettingsIcon][tabs.indexOf(tab)];
+  const subtitle=section?.description ?? { cameras:'Прямые трансляции', plan:'Актуальный документ', settings:'Параметры приложения' }[tab];
+  return <header className={`app-header ${section?'app-header--detail':''} ${tab==='settings'?'app-header--settings':'app-header--media'}`} inert={expanded || undefined}>
+    {section && <IconButton label="К списку настроек" onClick={onBack}><ArrowLeft /></IconButton>}
+    <span className="hero-symbol" aria-hidden="true"><Icon /></span>
+    <h1 ref={heading} tabIndex={-1}>{title}</h1>
+    <p className="page-subtitle">{subtitle}</p>
+  </header>;
+}
+
+function Settings({ page, settings, onSave, onTheme, onAppearance, updateAvailable, activateUpdate }) {
   const [draft,setDraft] = useState(settings);
   const [touched,setTouched] = useState({});
   const [notice,setNotice] = useState('');
   useEffect(()=>{ if(!notice) return; const timer=setTimeout(()=>setNotice(''),6000); return()=>clearTimeout(timer); },[notice]);
   useEffect(()=>setDraft(settings),[settings.camera1,settings.camera2,settings.plan,settings.mode1,settings.mode2]);
   const invalid = ['camera1','camera2','plan'].some(key=>draft[key].length>4096 || !validResource(draft[key]));
-  const linkRef=useRef(null);
-  useEffect(()=>{ try { if(sessionStorage.getItem('novat-focus-links')) { sessionStorage.removeItem('novat-focus-links'); linkRef.current?.focus(); } } catch {} },[]);
   function submit(e) {
     e.preventDefault(); if(invalid) return;
     try { onSave({...settings,camera1:draft.camera1,camera2:draft.camera2,plan:draft.plan,mode1:draft.mode1,mode2:draft.mode2}); setNotice('Ссылки сохранены на этом устройстве.'); }
     catch { setNotice('Браузер не разрешил сохранить настройки. Проверьте, что доступ к хранилищу сайта включён.'); }
   }
   return <div className="settings-stack">
-    <section className="surface appearance"><div className="section-row"><Sun className="gold-icon" /><div><h2>Оформление</h2><p>Знакомый стиль, новое стекло</p></div>
-      <div className="theme-control"><Sun size={18}/><Toggle label="Ночная тема" checked={settings.theme==='dark'} onChange={value=>onTheme(value?'dark':'light')} motion={settings.motion}/><Moon size={18}/></div></div>
+    {page==='appearance' && <section className="surface appearance"><div className="section-row"><Palette className="section-icon" /><h2>Тема и эффекты</h2></div>
+      <div className="preference-row"><div><span>День и ночь</span><small>Нажмите или передвиньте линзу</small></div><ThemeSlider dark={settings.theme==='dark'} onChange={value=>onTheme(value?'dark':'light')} motion={settings.motion}/></div>
       <div className="preference-row"><div><span>Liquid Glass</span><small>Стеклянная линза и мягкие блики</small></div><Toggle label="Liquid Glass" checked={settings.glass} onChange={v=>onAppearance('glass',v)} motion={settings.motion}/></div>
       <div className="preference-row"><div><span>Анимации интерфейса</span><small>С учётом настроек движения iPhone</small></div><Toggle label="Анимации интерфейса" checked={settings.motion} onChange={v=>onAppearance('motion',v)} motion={settings.motion}/></div>
-    </section>
-    <section className="surface" id="links"><div className="section-row"><LinkIcon className="gold-icon"/><div><h2>Ссылки</h2><p>Камеры и актуальный документ</p></div></div>
-      <form onSubmit={submit}>
+    </section>}
+    {page==='links' && <section className="surface" id="links"><div className="section-row"><LinkIcon className="section-icon"/><div><h2>Рабочие ссылки</h2></div></div>
+      <form onSubmit={submit} data-glass-skip="">
         {['camera1','camera2','plan'].map((key,index)=><div className="field-group" key={key}>
           <label htmlFor={key}>{['Камера 1','Камера 2','План сцены'][index]}</label>
-          <input ref={index===0?linkRef:undefined} id={key} name={key} type="url" inputMode="url" autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="https://…" value={draft[key]} maxLength={4096} onChange={e=>{setDraft({...draft,[key]:e.target.value}); setNotice('');}} onBlur={()=>setTouched({...touched,[key]:true})} aria-invalid={!!(touched[key]&&!validResource(draft[key]))} aria-describedby={touched[key]&&!validResource(draft[key])?`${key}-error`:undefined}/>
+          <input id={key} name={key} type="url" inputMode="url" autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="https://…" value={draft[key]} maxLength={4096} onChange={e=>{setDraft({...draft,[key]:e.target.value}); setNotice('');}} onBlur={()=>setTouched({...touched,[key]:true})} aria-invalid={!!(touched[key]&&!validResource(draft[key]))} aria-describedby={touched[key]&&!validResource(draft[key])?`${key}-error`:undefined}/>
           {touched[key]&&!validResource(draft[key]) && <small id={`${key}-error`} className="field-error">Нужна полная HTTPS-ссылка без логина и пароля в адресе.</small>}
           {index<2 && <div className="mode-row"><span>Открывать как</span><div className="plain-segments" role="group" aria-label={`Тип ссылки камеры ${index+1}`}>
             {[['page','Страница'],['video','Видеопоток']].map(([mode,label])=><button key={mode} type="button" aria-pressed={draft[`mode${index+1}`]===mode} onClick={()=>setDraft({...draft,[`mode${index+1}`]:mode})}>{label}</button>)}
@@ -99,15 +137,16 @@ function Settings({ settings, onSave, onTheme, onAppearance, updateAvailable, ac
         <button className="primary-button" type="submit" disabled={invalid}>Сохранить ссылки</button>
       </form>
       <div className="privacy-note"><ShieldCheck size={18}/><p>Ссылки остаются в браузере на этом устройстве. Они не добавляются в код сайта и не отправляются разработчику. Ресурсы открываются напрямую у их владельцев.</p></div>
-    </section>
-    <section className="surface"><div className="section-row"><SlidersHorizontal className="gold-icon"/><div><h2>Запуск</h2><p>Какой раздел открывать первым</p></div></div>
+    </section>}
+    {page==='behavior' && <section className="surface"><div className="section-row"><SlidersHorizontal className="section-icon"/><div><h2>Запуск</h2></div></div>
+      <div className="preference-label"><span>Стартовый экран</span><small>Какой раздел открывать при запуске</small></div>
       {settings.motion ? <GlassSegmented className="startup-segments" aria-label="Стартовый экран" options={['Камеры','План','Последний']} value={['cameras','plan','last'].indexOf(settings.start)} onChange={index=>onAppearance('start',['cameras','plan','last'][index])} intensity={settings.glass?2:1}/>
         : <div className="native-start" role="group" aria-label="Стартовый экран">{['Камеры','План','Последний'].map((label,index)=><button key={label} aria-pressed={settings.start===['cameras','plan','last'][index]} onClick={()=>onAppearance('start',['cameras','plan','last'][index])}>{label}</button>)}</div>}
-    </section>
-    <section className="surface"><div className="section-row"><FileText className="gold-icon"/><div><h2>Закулисье</h2><p>Веб-прототип · 0.2.1</p></div></div><p className="body-copy">Независимое некоммерческое приложение для удобства работы сотрудников реквизиторского цеха. Не является официальным программным продуктом театра.</p>
+    </section>}
+    {page==='about' && <section className="surface"><div className="section-row"><span className="backstage-logo" aria-hidden="true"/><div><h2>Backstage</h2><p>Веб-версия · 0.3.0</p></div></div><p className="body-copy">Независимое некоммерческое приложение для сотрудников театра. Не является официальным программным продуктом театра.</p>
       <p className="field-help">Чтобы добавить на главный экран iPhone: в Safari откройте меню «Поделиться», затем «На экран “Домой”».</p>
       {updateAvailable && <button className="secondary-button" onClick={activateUpdate}><RefreshCw size={18}/>Обновить веб-приложение</button>}
-    </section>
+    </section>}
     {notice && <p className="save-notice" role="status">{notice}</p>}
   </div>;
 }
@@ -116,36 +155,87 @@ function App() {
   const [settings,setSettings] = useState(()=>loadSettings(storage));
   const [tab,setTab] = useState(()=>initialTab(loadSettings(storage),storage));
   const [expanded,setExpanded] = useState(null);
-  const [states,setStates] = useState(['empty','empty','empty']);
+  const [settingsPage,setSettingsPage] = useState(null);
+  const [themeSweep,setThemeSweep] = useState(0);
   const [online,setOnline] = useState(navigator.onLine);
   const [error,setError] = useState('');
   const [update,setUpdate] = useState(null);
   const registration=useRef(null);
   const heading=useRef(null);
+  const scrollArea=useRef(null);
+  const viewportShell=useRef(null);
   const firstTab=useRef(true);
+  const route=tab+':'+(tab==='settings' ? settingsPage??'' : '');
+  const referenceGlass=useReferenceGlass(settings.motion && settings.glass);
+  const destIndex=tabs.indexOf(tab);
+  const [presented,setPresented]=useState(()=>({key:route,tab,direction:null}));
+  if(presented.key!==route) {
+    const direction=presented.tab===tab ? (settingsPage?'deeper':'back')
+      : (destIndex < tabs.indexOf(presented.tab) ? 'left' : 'right');
+    setPresented({key:route,tab,direction});
+  }
   function persist(value) { const next=saveSettings(storage,value); setSettings(next); setError(''); }
-  function appearance(key,value) { try { persist({...settings,[key]:value}); } catch { setError('Настройки не удалось сохранить в браузере.'); } }
-  const reportState = useCallback((id,status) => { setStates(previous=>{ if(previous[id]===status) return previous; const next=[...previous]; next[id]=status; return next; }); }, []);
-  const selectTab = useCallback(index => setTab(tabs[index]), []);
+  function appearance(key,value) { try { persist({...settings,[key]:value}); if(key==='theme' && value!==settings.theme && settings.motion) setThemeSweep(n=>n+1); } catch { setError('Настройки не удалось сохранить в браузере.'); } }
+  const selectTab = useCallback(index => {
+    const next=tabs[index];
+    if(next!=='settings' && history.state?.backstageSettings) history.replaceState(null,'');
+    if(next!=='settings') setSettingsPage(null);
+    setTab(next);
+  }, []);
+  function selectSettingsPage(page) {
+    if(!history.state?.backstageSettings) history.pushState({backstageSettings:page},'');
+    else history.replaceState({backstageSettings:page},'');
+    setSettingsPage(page);
+  }
+  function backToSettings() { if(history.state?.backstageSettings) history.back(); else setSettingsPage(null); }
   function expand(id) { history.pushState({novatViewer:id},''); setExpanded(id); }
   function closeViewer() { if(history.state?.novatViewer !== undefined) history.back(); else setExpanded(null); }
-  function openSettings() { try { sessionStorage.setItem('novat-focus-links','1'); } catch {} setTab('settings'); }
+  function openSettings() { setTab('settings'); selectSettingsPage('links'); }
   useEffect(()=>{
-    const close=()=>setExpanded(null); window.addEventListener('popstate',close);
+    const close=()=>{
+      const page=history.state?.backstageSettings;
+      setExpanded(null);
+      if(settingsPages[page]) { setTab('settings'); setSettingsPage(page); } else setSettingsPage(null);
+    };
+    window.addEventListener('popstate',close);
     const network=()=>setOnline(navigator.onLine); window.addEventListener('online',network); window.addEventListener('offline',network);
     return ()=>{window.removeEventListener('popstate',close);window.removeEventListener('online',network);window.removeEventListener('offline',network);};
+  },[]);
+  useLayoutEffect(()=>{
+    const shell=viewportShell.current;
+    const viewport=window.visualViewport;
+    if(!shell || !viewport) return;
+    let frame=0;
+    function sync() {
+      const bottom=visibleViewportBottom(viewport);
+      if(bottom!==null) shell.style.setProperty('--visible-bottom',`${bottom}px`);
+    }
+    function schedule() {
+      cancelAnimationFrame(frame);
+      frame=requestAnimationFrame(sync);
+    }
+    sync();
+    viewport.addEventListener('resize',schedule);
+    viewport.addEventListener('scroll',schedule);
+    window.addEventListener('pageshow',schedule);
+    return ()=>{
+      cancelAnimationFrame(frame);
+      viewport.removeEventListener('resize',schedule);
+      viewport.removeEventListener('scroll',schedule);
+      window.removeEventListener('pageshow',schedule);
+    };
   },[]);
   useEffect(()=>{ window.document.body.classList.toggle('viewer-open',expanded!==null); return()=>window.document.body.classList.remove('viewer-open'); },[expanded]);
   useEffect(()=>{
     const root=window.document.documentElement; root.dataset.theme=settings.theme; root.dataset.motion=settings.motion?'on':'off'; root.dataset.glass=settings.glass?'on':'off';
-    window.document.querySelector('meta[name="theme-color"]').content=settings.theme==='dark'?'#17191f':'#ede1d5';
+    window.document.querySelector('meta[name="theme-color"]').content=settings.theme==='dark'?'#30234f':'#a199e9';
     setGlassQuality(settings.glass?'auto':'low');
   },[settings.theme,settings.motion,settings.glass]);
   useEffect(()=>{
     try { localStorage.setItem('novat-web-last-tab',tab); } catch {}
     if(firstTab.current) {firstTab.current=false;return;}
-    window.scrollTo({top:0,behavior:'instant'}); heading.current?.focus({preventScroll:true});
-  },[tab]);
+    scrollArea.current?.scrollTo({top:0,behavior:'instant'}); heading.current?.focus({preventScroll:true});
+  },[tab,settingsPage]);
   useEffect(()=>{
     if(!('serviceWorker' in navigator) || !import.meta.env.PROD) return;
     navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`, { scope: import.meta.env.BASE_URL }).then(reg=>{
@@ -158,25 +248,36 @@ function App() {
     window.addEventListener('novat-accept-update',accept);
     return()=>{window.removeEventListener('novat-accept-update',accept);navigator.serviceWorker.removeEventListener('controllerchange',changed);};
   },[]);
-  return <div className="app-shell">
-    <header className="app-header" inert={expanded!==null || undefined}><div className="title-row"><h1 ref={heading} tabIndex={-1}>{titles[tabs.indexOf(tab)]}</h1><span className="web-badge">Web</span></div><p className="page-subtitle">{tab==='cameras'?'Сцена ближе, где бы вы ни были.':tab==='plan'?'Актуальный документ для вашей работы.':'Всё нужное — в привычном порядке.'}</p></header>
+  const legacyDock=settings.motion
+    ? <StableGlassNav aria-label="Основные разделы" items={navItems} activeIndex={destIndex} onChange={selectTab} intensity={settings.glass?2:1}/>
+    : <nav className="fallback-nav" aria-label="Основные разделы" role="tablist">{titles.map((label,index)=><button role="tab" key={label} aria-selected={tab===tabs[index]} onClick={()=>selectTab(index)}>{icons[index]}<span>{label}</span></button>)}</nav>;
+  return <>
+    <div className="app-viewport" ref={viewportShell}>
+    {themeSweep > 0 && <div className="theme-sweep" aria-hidden="true" key={themeSweep}/>}
+    <div className="app-scroll" ref={scrollArea}>
+    <div className="app-shell" key={route} data-route-enter={presented.direction??undefined}>
+    <AppHeader tab={tab} page={tab==='settings'?settingsPage:null} onBack={backToSettings} heading={heading} expanded={expanded!==null}/>
     <main id="content">
       {!online && <div className="info-banner" role="status"><WifiOff size={20}/><span>Нет подключения. Для камер и документа нужна сеть.</span></div>}
       {error && <div className="info-banner" role="alert">{error}</div>}
       {tab==='cameras' && <>
         <div className="camera-list">{[0,1].map(index=><article className="surface camera-card" key={index} inert={expanded!==null && expanded!==index || undefined}>
-          <MediaView id={index} title={`Камера ${index+1}`} source={settings[`camera${index+1}`]} mode={settings[`mode${index+1}`]} expanded={expanded===index} onExpand={expand} onClose={closeViewer} onSettings={openSettings} reportState={reportState}/>
+          <MediaView id={index} title={`Камера ${index+1}`} source={settings[`camera${index+1}`]} mode={settings[`mode${index+1}`]} expanded={expanded===index} onExpand={expand} onClose={closeViewer} onSettings={openSettings}/>
         </article>)}</div>
         <aside className="quiet-note" inert={expanded!==null || undefined}><ShieldCheck size={18}/><p>Только ваши рабочие ссылки.<br/>Добавляются в настройках этого устройства.</p></aside>
       </>}
-      {tab==='plan' && <article className="surface camera-card document-card"><React.Suspense fallback={<p className="pdf-message" role="status">Открываем просмотрщик PDF…</p>}><PdfPlan source={settings.plan} expanded={expanded===2} onExpand={expand} onClose={closeViewer} onSettings={openSettings} reportState={reportState}/></React.Suspense></article>}
-      {tab==='settings' && <Settings settings={settings} onSave={persist} onTheme={value=>appearance('theme',value)} onAppearance={appearance} updateAvailable={!!update} activateUpdate={()=>{window.dispatchEvent(new Event('novat-accept-update'));update?.postMessage('ACTIVATE_UPDATE');}}/>}
+      {tab==='plan' && <article className="surface camera-card document-card" data-glass-skip=""><React.Suspense fallback={<p className="pdf-message" role="status">Открываем просмотрщик PDF…</p>}><PdfPlan source={settings.plan} expanded={expanded===2} onExpand={expand} onClose={closeViewer} onSettings={openSettings}/></React.Suspense></article>}
+      {tab==='settings' && (settingsPage ? <Settings key={settingsPage} page={settingsPage} settings={settings} onSave={persist} onTheme={value=>appearance('theme',value)} onAppearance={appearance} updateAvailable={!!update} activateUpdate={()=>{window.dispatchEvent(new Event('novat-accept-update'));update?.postMessage('ACTIVATE_UPDATE');}}/> : <SettingsMenu onSelect={selectSettingsPage} updateAvailable={!!update}/>)}
     </main>
-    <div className="bottom-nav" inert={expanded!==null || undefined}>
-      {settings.motion ? <StableGlassNav aria-label="Основные разделы" items={navItems} activeIndex={tabs.indexOf(tab)} onChange={selectTab} intensity={settings.glass?2:1}/>
-        : <nav className="fallback-nav" aria-label="Основные разделы" role="tablist">{titles.map((label,index)=><button role="tab" key={label} aria-selected={tab===tabs[index]} onClick={()=>setTab(tabs[index])}>{icons[index]}<span>{label}</span></button>)}</nav>}
     </div>
-  </div>;
+    </div>
+    </div>
+    <div className="bottom-nav" inert={expanded!==null || undefined}>
+      {referenceGlass
+        ? <OpticsBoundary fallback={legacyDock}><ReferenceTabs items={navItems} active={destIndex} onSelect={selectTab}/></OpticsBoundary>
+        : legacyDock}
+    </div>
+  </>;
 }
 
 class ErrorBoundary extends React.Component {
