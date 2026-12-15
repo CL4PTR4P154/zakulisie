@@ -7,6 +7,7 @@ import { Camera, Grid2X2, Settings as SettingsIcon, Palette, ArrowLeft, Info, Vi
 import { loadSettings, saveSettings, validResource, initialTab } from './settings.mjs';
 import './styles.css';
 import './android-theme.css';
+import './route-motion.css';
 import { visibleViewportBottom } from './viewport.mjs';
 import { OpticsBoundary, ReferenceTabs, useReferenceGlass } from './GlassNavigation.jsx';
 const PdfPlan = React.lazy(() => import('./PdfPlan.jsx'));
@@ -150,7 +151,7 @@ function Settings({ page, settings, onSave, onTheme, onAppearance, updateAvailab
       {settings.motion ? <GlassSegmented className="startup-segments" aria-label="Стартовый экран" options={['Камеры','План','Последний']} value={['cameras','plan','last'].indexOf(settings.start)} onChange={index=>onAppearance('start',['cameras','plan','last'][index])} intensity={settings.glass?2:1}/>
         : <div className="native-start" role="group" aria-label="Стартовый экран">{['Камеры','План','Последний'].map((label,index)=><button key={label} aria-pressed={settings.start===['cameras','plan','last'][index]} onClick={()=>onAppearance('start',['cameras','plan','last'][index])}>{label}</button>)}</div>}
     </section>}
-    {page==='about' && <section className="surface"><div className="section-row"><span className="backstage-logo" aria-hidden="true"/><div><h2>Backstage</h2><p>Веб-версия · 0.3.1</p></div></div><p className="body-copy">Независимое некоммерческое приложение для сотрудников театра. Не является официальным программным продуктом театра.</p>
+    {page==='about' && <section className="surface"><div className="section-row"><span className="backstage-logo" aria-hidden="true"/><div><h2>Backstage</h2><p>Веб-версия · 0.3.2</p></div></div><p className="body-copy">Независимое некоммерческое приложение для сотрудников театра. Не является официальным программным продуктом театра.</p>
       <p className="field-help">Чтобы добавить на главный экран iPhone: в Safari откройте меню «Поделиться», затем «На экран “Домой”».</p>
       {updateAvailable && <button className="secondary-button" onClick={activateUpdate}><RefreshCw size={18}/>Обновить веб-приложение</button>}
     </section>}
@@ -173,41 +174,101 @@ function App() {
   const scrollArea=useRef(null);
   const viewportShell=useRef(null);
   const firstTab=useRef(true);
+  const routeShell=useRef(null);
+  const outgoing=useRef(null);
+  const previousHeader=useRef(0);
   const route=tab+':'+(tab==='settings' ? settingsPage??'' : '');
   const referenceGlass=useReferenceGlass(settings.motion && settings.glass);
   const destIndex=tabs.indexOf(tab);
-  const [presented,setPresented]=useState(()=>({key:route,tab,direction:null}));
+  const [presented,setPresented]=useState(()=>({key:route,tab,stage:null}));
   if(presented.key!==route) {
-    const direction=presented.tab===tab ? (settingsPage?'deeper':'back')
-      : (destIndex < tabs.indexOf(presented.tab) ? 'left' : 'right');
-    setPresented({key:route,tab,direction});
+    const stage=presented.tab===tab ? (settingsPage?'detail':'list') : 'tabs';
+    setPresented({key:route,tab,stage});
   }
   function persist(value) { const next=saveSettings(storage,value); setSettings(next); setError(''); }
   function appearance(key,value) { try { persist({...settings,[key]:value}); if(key==='theme' && value!==settings.theme && settings.motion) setThemeSweep(n=>n+1); } catch { setError('Настройки не удалось сохранить в браузере.'); } }
-  const selectTab = useCallback(index => {
+  const cancelExit=useCallback(()=>{
+    if(outgoing.current!==null) {
+      clearTimeout(outgoing.current);
+      outgoing.current=null;
+    }
+    routeShell.current?.removeAttribute('data-route-exit');
+    previousHeader.current=0;
+  },[]);
+  const changeRoute=useCallback(apply=>{
+    cancelExit();
+    const shell=routeShell.current;
+    if(!shell || !settings.motion || expanded!==null || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      apply(); return;
+    }
+    previousHeader.current=shell.firstElementChild?.offsetHeight ?? 0;
+    shell.setAttribute('data-route-exit','');
+    outgoing.current=setTimeout(()=>{
+      outgoing.current=null;
+      apply();
+    },180);
+  },[cancelExit,settings.motion,expanded]);
+  useEffect(()=>cancelExit,[cancelExit]);
+  useLayoutEffect(()=>{
+    const shell=routeShell.current;
+    const to=shell?.firstElementChild?.offsetHeight;
+    if(to && previousHeader.current && settings.motion) {
+      shell.style.setProperty('--route-header-ratio', String(previousHeader.current/to));
+    }
+    previousHeader.current=0;
+  },[route,settings.motion]);
+  useEffect(()=>{
+    if(!presented.stage) return;
+    const timer=setTimeout(()=>setPresented(current=>current.key===route ? {...current,stage:null} : current),790);
+    return ()=>clearTimeout(timer);
+  },[route,presented.stage]);
+  const selectTab=useCallback(index=>{
     const next=tabs[index];
-    if(next!=='settings' && history.state?.backstageSettings) history.replaceState(null,'');
-    if(next!=='settings') setSettingsPage(null);
-    setTab(next);
-  }, []);
-  function selectSettingsPage(page) {
+    if(!next || next===tab) { cancelExit(); return; }
+    changeRoute(()=>{
+      if(next!=='settings' && history.state?.backstageSettings) history.replaceState(null,'');
+      if(next!=='settings') setSettingsPage(null);
+      setTab(next);
+    });
+  },[tab,cancelExit,changeRoute]);
+  function applySettingsPage(page) {
     if(!history.state?.backstageSettings) history.pushState({backstageSettings:page},'');
     else history.replaceState({backstageSettings:page},'');
+    setTab('settings');
     setSettingsPage(page);
   }
-  function backToSettings() { if(history.state?.backstageSettings) history.back(); else setSettingsPage(null); }
-  function expand(id) { if(id===0 || id===1) setSelectedCamera(id); history.pushState({novatViewer:id},''); setExpanded(id); }
+  function selectSettingsPage(page) { changeRoute(()=>applySettingsPage(page)); }
+  function backToSettings() {
+    if(history.state?.backstageSettings) history.back();
+    else changeRoute(()=>setSettingsPage(null));
+  }
+  function expand(id) {
+    cancelExit();
+    setPresented(current=>({...current,stage:null}));
+    if(id===0 || id===1) setSelectedCamera(id);
+    history.pushState({novatViewer:id},'');
+    setExpanded(id);
+  }
   function closeViewer() { if(history.state?.novatViewer !== undefined) history.back(); else setExpanded(null); }
-  function openSettings() { setTab('settings'); selectSettingsPage('links'); }
+  function openSettings() { selectSettingsPage('links'); }
   useEffect(()=>{
     const close=()=>{
-      const page=history.state?.backstageSettings;
+      const raw=history.state?.backstageSettings;
+      const page=Object.hasOwn(settingsPages,raw)?raw:null;
       setExpanded(null);
-      if(settingsPages[page]) { setTab('settings'); setSettingsPage(page); } else setSettingsPage(null);
+      const apply=()=>{ if(page) setTab('settings'); setSettingsPage(page); };
+      if(expanded!==null || (page===settingsPage && (!page || tab==='settings'))) {
+        cancelExit(); apply();
+      } else {
+        changeRoute(apply);
+      }
     };
     window.addEventListener('popstate',close);
+    return ()=>window.removeEventListener('popstate',close);
+  },[tab,settingsPage,expanded,cancelExit,changeRoute]);
+  useEffect(()=>{
     const network=()=>setOnline(navigator.onLine); window.addEventListener('online',network); window.addEventListener('offline',network);
-    return ()=>{window.removeEventListener('popstate',close);window.removeEventListener('online',network);window.removeEventListener('offline',network);};
+    return ()=>{window.removeEventListener('online',network);window.removeEventListener('offline',network);};
   },[]);
   useLayoutEffect(()=>{
     const shell=viewportShell.current;
@@ -239,7 +300,7 @@ function App() {
     window.document.querySelector('meta[name="theme-color"]').content=settings.theme==='dark'?'#30234f':'#a199e9';
     setGlassQuality(settings.glass?'auto':'low');
   },[settings.theme,settings.motion,settings.glass]);
-  useEffect(()=>{
+  useLayoutEffect(()=>{
     try { localStorage.setItem('novat-web-last-tab',tab); } catch {}
     if(firstTab.current) {firstTab.current=false;return;}
     scrollArea.current?.scrollTo({top:0,behavior:'instant'}); heading.current?.focus({preventScroll:true});
@@ -265,7 +326,7 @@ function App() {
     <div className="app-viewport" ref={viewportShell}>
     {themeSweep > 0 && <div className="theme-sweep" aria-hidden="true" key={themeSweep}/>}
     <div className="app-scroll" ref={scrollArea}>
-    <div className="app-shell" key={route} data-route-enter={presented.direction??undefined}>
+    <div className="app-shell" key={route} ref={routeShell} data-route-enter={settings.motion ? presented.stage??undefined : undefined}>
     <AppHeader tab={tab} page={tab==='settings'?settingsPage:null} onBack={backToSettings} heading={heading} expanded={expanded!==null}/>
     <main id="content">
       {!online && <div className="info-banner" role="status"><WifiOff size={20}/><span>Нет подключения. Для камер и документа нужна сеть.</span></div>}

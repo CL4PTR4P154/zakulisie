@@ -1,0 +1,67 @@
+/* Reference motion: leave the backdrop and dock in place, then reveal
+   the next header and its content in order. Never animate a root container. */
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion=off]) .app-shell:is([data-route-enter], [data-route-exit]) {
+    --route-ease: cubic-bezier(.2, .65, .25, 1);
+  }
+
+  .app-shell[data-route-exit] > .app-header > *,
+  .app-shell[data-route-exit] > main {
+    animation: backstage-route-fade-out 155ms ease-in forwards;
+  }
+  .app-shell[data-route-exit] > main {animation-delay: 24ms}
+  @keyframes backstage-route-fade-out {
+    to {opacity:0}
+  }
+
+  .app-shell[data-route-enter]:not([data-route-exit]) > .app-header::before {
+    transform-origin: center top;
+    animation: backstage-route-header-height 310ms var(--route-ease) backwards;
+  }
+  @keyframes backstage-route-header-height {
+    from {transform:translateX(-50%) scaleY(var(--route-header-ratio,1))}
+    to {transform:translateX(-50%) scaleY(1)}
+  }
+
+  .app-shell[data-route-enter]:not([data-route-exit]) {
+    --route-content-delay: 105ms;
+    --route-row-step: 76ms;
+  }
+  .app-shell[data-route-enter=tabs]:not([data-route-exit]) {
+    --route-content-delay: 82ms;
+    --route-row-step: 64ms;
+  }
+  .app-shell[data-route-enter]:not([data-route-exit]) > .app-header > * {
+    animation: backstage-route-reveal 285ms var(--route-ease) var(--route-delay, 12ms) backwards;
+  }
+  .app-header > h1 {--route-delay:38ms}
+  .app-header > .page-subtitle {--route-delay:64ms}
+
+  .app-shell[data-route-enter]:not([data-route-exit]) > main :is(
+    .settings-menu-row, .settings-stack:not(.settings-menu) > .surface > :not(.settings-stack),
+    .camera-traffic, .camera-list > .camera-card, .quiet-note,
+    .document-card .pdf-toolbar, .document-card .pdf-zoom, .document-card .pdf-scroll,
+    .document-card .pdf-footer, .document-card > .pdf-message
+  ) {
+    animation: backstage-route-reveal 315ms var(--route-ease)
+      calc(var(--route-content-delay) + var(--route-order,0) * var(--route-row-step)) backwards;
+  }
+  .app-shell[data-route-enter]:not([data-route-exit]) > main :is(.settings-menu-group,.settings-stack:not(.settings-menu) > .surface,.document-card) {
+    animation: backstage-route-surface 260ms ease 45ms backwards;
+  }
+  .settings-menu-row:nth-child(2), .settings-stack:not(.settings-menu) > .surface > :nth-child(2),
+  .camera-list > .camera-card, .document-card .pdf-zoom {--route-order:1}
+  .settings-menu-row:nth-child(3), .settings-stack:not(.settings-menu) > .surface > :nth-child(3),
+  .camera-list > .camera-card:nth-child(2), .document-card .pdf-scroll {--route-order:2}
+  .settings-menu-group:nth-child(2) .settings-menu-row, .settings-stack:not(.settings-menu) > .surface > :nth-child(n+4),
+  .quiet-note, .document-card .pdf-footer {--route-order:3}
+
+  @keyframes backstage-route-reveal {
+    from {opacity:0;transform:translateY(7px)}
+    to {opacity:1;transform:translateY(0)}
+  }
+  @keyframes backstage-route-surface {
+    from {opacity:0}
+    to {opacity:1}
+  }
+}
