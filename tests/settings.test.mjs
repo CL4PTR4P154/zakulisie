@@ -26,3 +26,14 @@ test('reports exclude addresses, tokens, arbitrary text and full user agent',()=
   for(const secret of ['SECRET_CAMERA','SECRET_TWO','SECRET_DOC','SECRET_STATE','SECRET_TEXT','SECRET_AGENT','https://']) assert.equal(report.includes(secret),false,secret);
   const data=JSON.parse(report);assert.equal(data.device,'iPhone');assert.equal(data.configured.camera1,true);assert.equal(data.states[1],'unknown');
 });
+
+test('data saver is opt-in and persists without changing saved camera links',()=>{
+  let saved = JSON.stringify({camera2:'https://example.org/camera2'});
+  const storage = {getItem:()=>saved,setItem:(_,value)=>{saved=value}};
+  const original=loadSettings(storage);
+  assert.equal(original.dataSaver,false);
+  assert.equal(normalizeSettings({dataSaver:'true'}).dataSaver,false);
+  saveSettings(storage,{...original,dataSaver:true});
+  assert.equal(loadSettings(storage).dataSaver,true);
+  assert.equal(loadSettings(storage).camera2,original.camera2);
+});

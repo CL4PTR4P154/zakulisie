@@ -25,6 +25,13 @@ function Toggle({checked,onChange,label,motion}) {
   return <label className="native-switch"><input type="checkbox" role="switch" aria-label={label} checked={checked} onChange={e=>onChange(e.target.checked)}/><span/></label>;
 }
 
+// Release a direct stream when its player goes away; removing the iframe
+// below also removes the external player's browsing context.
+function releaseVideoOnUnmount(video) {
+  if (!video) return;
+  return () => { video.pause(); video.removeAttribute('src'); video.load(); };
+}
+
 function MediaView({ id, title, source, mode = 'page', document = false, expanded, onExpand, onClose, onSettings }) {
   const [revision,setRevision] = useState(0);
   const [status,setStatus] = useState(source ? 'loading' : 'empty');
@@ -56,7 +63,7 @@ function MediaView({ id, title, source, mode = 'page', document = false, expande
       data-glass-skip="" role={expanded ? 'dialog' : undefined} aria-modal={expanded ? 'true' : undefined} aria-label={expanded ? title : undefined}>
       {expanded && <div className="viewer-toolbar"><span>{title}</span><button ref={close} className="icon-button" aria-label="Закрыть полный экран" onClick={onClose}><X /></button></div>}
       {!source ? <div className="empty-media"><div className="empty-symbol">{document ? <FileText /> : <Camera />}</div><p>{document ? 'Актуальный план — под рукой' : 'Всё начинается со сцены'}</p><span>{document ? 'Добавьте ссылку на документ в настройках.' : 'Добавьте ссылку, чтобы открыть трансляцию.'}</span><button className="empty-action" onClick={onSettings}>Добавить ссылку<ChevronRight size={16} /></button></div>
-        : mode === 'video' && !document ? <video key={`${source}:${revision}`} src={source} controls playsInline muted autoPlay preload="metadata" onPlaying={()=>setStatus('playing')} onLoadedMetadata={()=>setStatus('loaded')} onError={()=>setStatus('error')} aria-label={title} />
+        : mode === 'video' && !document ? <video key={`${source}:${revision}`} ref={releaseVideoOnUnmount} src={source} controls playsInline muted autoPlay preload="metadata" onPlaying={()=>setStatus('playing')} onLoadedMetadata={()=>setStatus('loaded')} onError={()=>setStatus('error')} aria-label={title} />
         : <iframe key={`${source}:${revision}`} src={source} title={title} referrerPolicy="no-referrer" allow="autoplay; fullscreen; picture-in-picture" allowFullScreen
             sandbox="allow-scripts allow-same-origin allow-forms allow-presentation allow-downloads" onLoad={()=>setStatus('loaded')} onError={()=>setStatus('error')} />}
       {source && ['loading','waiting','error'].includes(status) && <div className={`media-notice ${status !== 'error' ? 'nonblocking' : ''}`} role="status">
@@ -143,7 +150,7 @@ function Settings({ page, settings, onSave, onTheme, onAppearance, updateAvailab
       {settings.motion ? <GlassSegmented className="startup-segments" aria-label="Стартовый экран" options={['Камеры','План','Последний']} value={['cameras','plan','last'].indexOf(settings.start)} onChange={index=>onAppearance('start',['cameras','plan','last'][index])} intensity={settings.glass?2:1}/>
         : <div className="native-start" role="group" aria-label="Стартовый экран">{['Камеры','План','Последний'].map((label,index)=><button key={label} aria-pressed={settings.start===['cameras','plan','last'][index]} onClick={()=>onAppearance('start',['cameras','plan','last'][index])}>{label}</button>)}</div>}
     </section>}
-    {page==='about' && <section className="surface"><div className="section-row"><span className="backstage-logo" aria-hidden="true"/><div><h2>Backstage</h2><p>Веб-версия · 0.3.0</p></div></div><p className="body-copy">Независимое некоммерческое приложение для сотрудников театра. Не является официальным программным продуктом театра.</p>
+    {page==='about' && <section className="surface"><div className="section-row"><span className="backstage-logo" aria-hidden="true"/><div><h2>Backstage</h2><p>Веб-версия · 0.3.1</p></div></div><p className="body-copy">Независимое некоммерческое приложение для сотрудников театра. Не является официальным программным продуктом театра.</p>
       <p className="field-help">Чтобы добавить на главный экран iPhone: в Safari откройте меню «Поделиться», затем «На экран “Домой”».</p>
       {updateAvailable && <button className="secondary-button" onClick={activateUpdate}><RefreshCw size={18}/>Обновить веб-приложение</button>}
     </section>}
@@ -155,6 +162,7 @@ function App() {
   const [settings,setSettings] = useState(()=>loadSettings(storage));
   const [tab,setTab] = useState(()=>initialTab(loadSettings(storage),storage));
   const [expanded,setExpanded] = useState(null);
+  const [selectedCamera,setSelectedCamera] = useState(null);
   const [settingsPage,setSettingsPage] = useState(null);
   const [themeSweep,setThemeSweep] = useState(0);
   const [online,setOnline] = useState(navigator.onLine);
@@ -188,7 +196,7 @@ function App() {
     setSettingsPage(page);
   }
   function backToSettings() { if(history.state?.backstageSettings) history.back(); else setSettingsPage(null); }
-  function expand(id) { history.pushState({novatViewer:id},''); setExpanded(id); }
+  function expand(id) { if(id===0 || id===1) setSelectedCamera(id); history.pushState({novatViewer:id},''); setExpanded(id); }
   function closeViewer() { if(history.state?.novatViewer !== undefined) history.back(); else setExpanded(null); }
   function openSettings() { setTab('settings'); selectSettingsPage('links'); }
   useEffect(()=>{
@@ -248,6 +256,8 @@ function App() {
     window.addEventListener('novat-accept-update',accept);
     return()=>{window.removeEventListener('novat-accept-update',accept);navigator.serviceWorker.removeEventListener('controllerchange',changed);};
   },[]);
+  const activeCamera=selectedCamera ?? (!settings.camera1 && settings.camera2 ? 1 : 0);
+  const cameraIds=settings.dataSaver ? [activeCamera] : [0,1];
   const legacyDock=settings.motion
     ? <StableGlassNav aria-label="Основные разделы" items={navItems} activeIndex={destIndex} onChange={selectTab} intensity={settings.glass?2:1}/>
     : <nav className="fallback-nav" aria-label="Основные разделы" role="tablist">{titles.map((label,index)=><button role="tab" key={label} aria-selected={tab===tabs[index]} onClick={()=>selectTab(index)}>{icons[index]}<span>{label}</span></button>)}</nav>;
@@ -261,7 +271,15 @@ function App() {
       {!online && <div className="info-banner" role="status"><WifiOff size={20}/><span>Нет подключения. Для камер и документа нужна сеть.</span></div>}
       {error && <div className="info-banner" role="alert">{error}</div>}
       {tab==='cameras' && <>
-        <div className="camera-list">{[0,1].map(index=><article className="surface camera-card" key={index} inert={expanded!==null && expanded!==index || undefined}>
+        <section className="surface camera-traffic" aria-label="Режим трансляций" inert={expanded!==null || undefined}>
+          <div className="preference-row"><div><span>Экономия трафика</span><small>Загружается только выбранная камера</small></div>
+            <Toggle label="Экономия трафика" checked={settings.dataSaver} onChange={value=>appearance('dataSaver',value)} motion={false}/>
+          </div>
+          {settings.dataSaver && <div className="plain-segments camera-picker" role="group" aria-label="Выбор камеры">
+            {[0,1].map(index=><button type="button" key={index} aria-pressed={index===activeCamera} onClick={()=>setSelectedCamera(index)}>Камера {index+1}</button>)}
+          </div>}
+        </section>
+        <div className={`camera-list ${settings.dataSaver ? 'camera-list--single' : ''}`}>{cameraIds.map(index=><article className="surface camera-card" key={index} inert={expanded!==null && expanded!==index || undefined}>
           <MediaView id={index} title={`Камера ${index+1}`} source={settings[`camera${index+1}`]} mode={settings[`mode${index+1}`]} expanded={expanded===index} onExpand={expand} onClose={closeViewer} onSettings={openSettings}/>
         </article>)}</div>
         <aside className="quiet-note" inert={expanded!==null || undefined}><ShieldCheck size={18}/><p>Только ваши рабочие ссылки.<br/>Добавляются в настройках этого устройства.</p></aside>

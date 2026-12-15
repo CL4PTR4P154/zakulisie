@@ -348,3 +348,9 @@ body {transition:background-color 900ms cubic-bezier(.26,.65,.3,1), color 550ms 
   to {opacity:1;transform:translate(0,0)}
 }
 .fatal {position:relative;z-index:1}
+
+.camera-traffic {margin-bottom:18px;padding:0 16px}
+.camera-traffic .preference-row {border-top:0}
+.camera-picker {margin-bottom:14px}
+.camera-picker button {flex:1;min-height:44px}
+.camera-list.camera-list--single {grid-template-columns:minmax(0,1fr)}
