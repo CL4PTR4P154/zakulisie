@@ -141,7 +141,11 @@ body {transition:background-color 900ms cubic-bezier(.26,.65,.3,1), color 550ms 
 /* Dock is a root sibling of the scroller: native fixed layout, no measured height
    or second safe-area inset applied to the dock itself. */
 /* Keep the scroll area and dock attached to the same viewport edge. */
-:root {--nav-size:76px;--home-indicator-gap:0px;--dock-inset:max(4px,env(safe-area-inset-bottom,0px),var(--home-indicator-gap))}
+/* Keep a visible margin even when WebKit reports a zero safe-area inset. */
+:root {--nav-size:76px;--dock-gap:4px;--home-indicator-gap:0px;--dock-inset:max(var(--dock-gap),env(safe-area-inset-bottom,0px),var(--home-indicator-gap))}
+@media(orientation:portrait) and (max-width:600px) {
+  :root {--dock-gap:18px}
+}
 @media(orientation:portrait) {
   :root[data-home-indicator] {--home-indicator-gap:22px}
 }
