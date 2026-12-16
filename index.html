@@ -12,9 +12,17 @@
     <meta name="apple-mobile-web-app-title" content="Backstage" />
     <link rel="apple-touch-icon" sizes="180x180" href="%BASE_URL%assets/backstage-icon-180.png" />
     <title>Backstage</title>
+    <style>
+      :root { --status-tint: #30234f; }
+      :root[data-theme="light"] { --status-tint: #c296db; }
+      /* With viewport-fit=auto, iOS owns the area behind the clock. Give
+         its canvas sampler the header tint without moving the viewport. */
+      :root[data-ios-home] { background-color: var(--status-tint); }
+    </style>
     <script src="%BASE_URL%theme.js"></script>
   </head>
   <body>
+    <div class="status-bar-tint" aria-hidden="true"></div>
     <div id="root"></div>
     <noscript>Для работы камер и настроек включите JavaScript в браузере.</noscript>
     <script type="module" src="/src/main.jsx"></script>
