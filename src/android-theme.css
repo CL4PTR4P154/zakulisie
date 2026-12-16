@@ -140,22 +140,24 @@ body {transition:background-color 900ms cubic-bezier(.26,.65,.3,1), color 550ms 
 .native-switch input:checked+span:after {background:#fff}
 /* Dock is a root sibling of the scroller: native fixed layout, no measured height
    or second safe-area inset applied to the dock itself. */
-:root {--nav-size:76px;--dock-inset:4px}
-@media(display-mode:standalone) {
-  :root {--dock-inset:max(4px,calc(env(safe-area-inset-bottom,0px) - 14px))}
+/* Keep the scroll area and dock attached to the same viewport edge. */
+:root {--nav-size:76px;--home-indicator-gap:0px;--dock-inset:max(4px,env(safe-area-inset-bottom,0px),var(--home-indicator-gap))}
+@media(orientation:portrait) {
+  :root[data-home-indicator] {--home-indicator-gap:22px}
 }
 .app-viewport {
-  position:fixed;inset:0 0 auto;z-index:1;height:100vh;
-  height:var(--visible-bottom,100dvh);
+  position:fixed;inset:0;z-index:1;
+  bottom:auto; height:var(--visible-bottom,100%);
 }
+:root[data-ios-home] .app-viewport:not([data-keyboard]) {bottom:0;height:auto}
 .app-scroll {
   position:absolute;inset:0;overflow:auto;overflow-x:hidden;
   overscroll-behavior-y:contain;
 }
 .viewer-open .app-scroll {overflow:hidden}
 .app-shell {padding-bottom:calc(var(--nav-size) + var(--dock-inset) + 20px)}
-.bottom-nav {position:fixed;height:var(--nav-size);bottom:var(--dock-inset)}
-.bottom-nav[inert] {visibility:hidden}
+.bottom-nav {position:absolute;height:var(--nav-size);bottom:var(--dock-inset)}
+.bottom-nav[inert],.app-viewport[data-keyboard] .bottom-nav {visibility:hidden}
 .bottom-nav .lg-track--tabbar,.fallback-nav {
   height:100%;min-height:0;
   --lg-navigation-fill:#302a49bd;

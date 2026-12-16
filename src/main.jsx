@@ -8,7 +8,7 @@ import { loadSettings, saveSettings, validResource, initialTab } from './setting
 import './styles.css';
 import './android-theme.css';
 import './route-motion.css';
-import { visibleViewportBottom } from './viewport.mjs';
+import { appViewportLayout } from './viewport.mjs';
 import { OpticsBoundary, ReferenceTabs, useReferenceGlass } from './GlassNavigation.jsx';
 const PdfPlan = React.lazy(() => import('./PdfPlan.jsx'));
 
@@ -151,7 +151,7 @@ function Settings({ page, settings, onSave, onTheme, onAppearance, updateAvailab
       {settings.motion ? <GlassSegmented className="startup-segments" aria-label="Стартовый экран" options={['Камеры','План','Последний']} value={['cameras','plan','last'].indexOf(settings.start)} onChange={index=>onAppearance('start',['cameras','plan','last'][index])} intensity={settings.glass?2:1}/>
         : <div className="native-start" role="group" aria-label="Стартовый экран">{['Камеры','План','Последний'].map((label,index)=><button key={label} aria-pressed={settings.start===['cameras','plan','last'][index]} onClick={()=>onAppearance('start',['cameras','plan','last'][index])}>{label}</button>)}</div>}
     </section>}
-    {page==='about' && <section className="surface"><div className="section-row"><span className="backstage-logo" aria-hidden="true"/><div><h2>Backstage</h2><p>Веб-версия · 0.3.2</p></div></div><p className="body-copy">Независимое некоммерческое приложение для сотрудников театра. Не является официальным программным продуктом театра.</p>
+    {page==='about' && <section className="surface"><div className="section-row"><span className="backstage-logo" aria-hidden="true"/><div><h2>Backstage</h2><p>Веб-версия · 0.3.3</p></div></div><p className="body-copy">Независимое некоммерческое приложение для сотрудников театра. Не является официальным программным продуктом театра.</p>
       <p className="field-help">Чтобы добавить на главный экран iPhone: в Safari откройте меню «Поделиться», затем «На экран “Домой”».</p>
       {updateAvailable && <button className="secondary-button" onClick={activateUpdate}><RefreshCw size={18}/>Обновить веб-приложение</button>}
     </section>}
@@ -276,8 +276,16 @@ function App() {
     if(!shell || !viewport) return;
     let frame=0;
     function sync() {
-      const bottom=visibleViewportBottom(viewport);
+      const root=document.documentElement;
+      const editing=Boolean(document.activeElement?.matches(
+        'textarea, input:not([type]), input[type=text], input[type=url], input[type=email], input[type=search], input[type=tel], input[type=password], [contenteditable=true]'
+      ));
+      const {bottom,keyboard}=appViewportLayout(viewport,{
+        iosHome:root.hasAttribute('data-ios-home'),layoutHeight:root.clientHeight,editing
+      });
       if(bottom!==null) shell.style.setProperty('--visible-bottom',`${bottom}px`);
+      else shell.style.removeProperty('--visible-bottom');
+      shell.toggleAttribute('data-keyboard',keyboard);
     }
     function schedule() {
       cancelAnimationFrame(frame);
@@ -287,11 +295,15 @@ function App() {
     viewport.addEventListener('resize',schedule);
     viewport.addEventListener('scroll',schedule);
     window.addEventListener('pageshow',schedule);
+    document.addEventListener('focusin',schedule);
+    document.addEventListener('focusout',schedule);
     return ()=>{
       cancelAnimationFrame(frame);
       viewport.removeEventListener('resize',schedule);
       viewport.removeEventListener('scroll',schedule);
       window.removeEventListener('pageshow',schedule);
+      document.removeEventListener('focusin',schedule);
+      document.removeEventListener('focusout',schedule);
     };
   },[]);
   useEffect(()=>{ window.document.body.classList.toggle('viewer-open',expanded!==null); return()=>window.document.body.classList.remove('viewer-open'); },[expanded]);
@@ -350,11 +362,11 @@ function App() {
     </main>
     </div>
     </div>
-    </div>
     <div className="bottom-nav" inert={expanded!==null || undefined}>
       {referenceGlass
         ? <OpticsBoundary fallback={legacyDock}><ReferenceTabs items={navItems} active={destIndex} onSelect={selectTab}/></OpticsBoundary>
         : legacyDock}
+    </div>
     </div>
   </>;
 }
