@@ -363,3 +363,26 @@ body {transition:background-color 900ms cubic-bezier(.26,.65,.3,1), color 550ms 
 .camera-picker {margin-bottom:14px}
 .camera-picker button {flex:1;min-height:44px}
 .camera-list.camera-list--single {grid-template-columns:minmax(0,1fr)}
+
+@font-face {
+  font-family: "Backstage Section";
+  src: url("/assets/backstage-section.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
+.app-header h1.section-title {
+  font-family: "Backstage Section", Manrope, -apple-system, sans-serif;
+  font-size: clamp(1.45rem, 6.8vw + .12rem, 2.45rem);
+  font-weight: 700;
+  line-height: 1.18;
+  letter-spacing: .14em;
+  text-indent: .14em;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .app-header h1.section-title {font-size: 1.7rem;}
+}
