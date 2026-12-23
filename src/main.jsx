@@ -8,6 +8,7 @@ import { loadSettings, saveSettings, validResource, initialTab } from './setting
 import './styles.css';
 import './android-theme.css';
 import './route-motion.css';
+import { useStagePlan } from './use-stage-plan.js';
 import { appViewportLayout } from './viewport.mjs';
 import { OpticsBoundary, ReferenceTabs, useReferenceGlass } from './GlassNavigation.jsx';
 const PdfPlan = React.lazy(() => import('./PdfPlan.jsx'));
@@ -152,7 +153,7 @@ function Settings({ page, settings, onSave, onTheme, onAppearance, updateAvailab
       {settings.motion ? <GlassSegmented className="startup-segments" aria-label="Стартовый экран" options={['Камеры','План','Последний']} value={['cameras','plan','last'].indexOf(settings.start)} onChange={index=>onAppearance('start',['cameras','plan','last'][index])} intensity={settings.glass?2:1}/>
         : <div className="native-start" role="group" aria-label="Стартовый экран">{['Камеры','План','Последний'].map((label,index)=><button key={label} aria-pressed={settings.start===['cameras','plan','last'][index]} onClick={()=>onAppearance('start',['cameras','plan','last'][index])}>{label}</button>)}</div>}
     </section>}
-    {page==='about' && <section className="surface"><div className="section-row"><span className="backstage-logo" aria-hidden="true"/><div><h2>Backstage</h2><p>Веб-версия · 0.3.9</p></div></div><p className="body-copy">Независимое некоммерческое приложение для сотрудников театра. Не является официальным программным продуктом театра.</p>
+    {page==='about' && <section className="surface"><div className="section-row"><span className="backstage-logo" aria-hidden="true"/><div><h2>Backstage</h2><p>Веб-версия · 0.4.0</p></div></div><p className="body-copy">Независимое некоммерческое приложение для сотрудников театра. Не является официальным программным продуктом театра.</p>
       <p className="field-help">Чтобы добавить на главный экран iPhone: в Safari откройте меню «Поделиться», затем «На экран “Домой”».</p>
       {updateAvailable && <button className="secondary-button" onClick={activateUpdate}><RefreshCw size={18}/>Обновить веб-приложение</button>}
     </section>}
@@ -168,6 +169,7 @@ function App() {
   const [settingsPage,setSettingsPage] = useState(null);
   const [themeSweep,setThemeSweep] = useState(0);
   const [online,setOnline] = useState(navigator.onLine);
+  const stagePlan = useStagePlan(settings.plan, online);
   const [error,setError] = useState('');
   const [update,setUpdate] = useState(null);
   const registration=useRef(null);
@@ -367,7 +369,7 @@ function App() {
     <div className="app-shell" key={route} ref={routeShell} data-route-enter={settings.motion ? presented.stage??undefined : undefined}>
     <AppHeader tab={tab} page={tab==='settings'?settingsPage:null} onBack={backToSettings} heading={heading} expanded={expanded!==null}/>
     <main id="content">
-      {!online && <div className="info-banner" role="status"><WifiOff size={20}/><span>Без интернета. Камеры и план по ссылке загрузятся, когда сеть вернётся.</span></div>}
+      {!online && <div className="info-banner" role="status"><WifiOff size={20}/><span>{tab==='plan' ? 'Без интернета. Если копия плана сохранена, она доступна.' : tab==='cameras' ? 'Без интернета. Камеры загрузятся, когда сеть вернётся.' : 'Без интернета.'}</span></div>}
       {error && <div className="info-banner" role="alert">{error}</div>}
       {tab==='cameras' && <>
         <section className="surface camera-traffic" aria-label="Режим трансляций" inert={expanded!==null || undefined}>
@@ -383,7 +385,7 @@ function App() {
         </article>)}</div>
         <aside className="quiet-note" inert={expanded!==null || undefined}><ShieldCheck size={18}/><p>Только ваши рабочие ссылки.<br/>Добавляются в настройках этого устройства.</p></aside>
       </>}
-      {tab==='plan' && <article className="surface camera-card document-card" data-glass-skip=""><React.Suspense fallback={<p className="pdf-message" role="status">Открываем просмотрщик PDF…</p>}><PdfPlan source={settings.plan} online={online} expanded={expanded===2} onExpand={expand} onClose={closeViewer} onSettings={openSettings}/></React.Suspense></article>}
+      {tab==='plan' && <article className="surface camera-card document-card" data-glass-skip=""><React.Suspense fallback={<p className="pdf-message" role="status">Открываем просмотрщик PDF…</p>}><PdfPlan key={settings.plan} source={settings.plan} plan={stagePlan} expanded={expanded===2} onExpand={expand} onClose={closeViewer} onSettings={openSettings}/></React.Suspense></article>}
       {tab==='settings' && (settingsPage ? <Settings key={settingsPage} page={settingsPage} settings={settings} onSave={persist} onTheme={value=>appearance('theme',value)} onAppearance={appearance} updateAvailable={!!update} activateUpdate={()=>{window.dispatchEvent(new Event('novat-accept-update'));update?.postMessage('ACTIVATE_UPDATE');}}/> : <SettingsMenu onSelect={selectSettingsPage} updateAvailable={!!update}/>)}
     </main>
     </div>

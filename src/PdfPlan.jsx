@@ -2,8 +2,28 @@ import React, { useEffect, useRef, useState } from 'react';
 import { FileText, Maximize2, X, Minus, Plus, RefreshCw, Upload, ExternalLink } from 'lucide-react';
 import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
-import { pdfSource } from './pdf-source.mjs';
+import { PLAN_MAX_BYTES } from './plan-storage.mjs';
 GlobalWorkerOptions.workerSrc = workerUrl;
+
+function openPdf(data) {
+  return getDocument({ data, isEvalSupported:false });
+}
+export async function validatePlanPdf(blob, signal) {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  if (signal.aborted) throw new Error('Plan refresh aborted');
+  const task = openPdf(bytes);
+  const abort = () => { task.destroy().catch(()=>{}); };
+  signal.addEventListener('abort',abort,{once:true});
+  try {
+    const document = await task.promise;
+    if (document.numPages < 1) throw new Error('Plan has no pages');
+    await document.getPage(1);
+  } finally {
+    signal.removeEventListener('abort',abort);
+    await task.destroy().catch(()=>{});
+  }
+}
+const formatTime = new Intl.DateTimeFormat('ru-RU', { dateStyle:'medium', timeStyle:'short' });
 
 // Keep the previous bitmap visible until its replacement is ready. Zoom never clears a live canvas.
 function PdfPage({ pdf, number, width, scrollRoot }) {
@@ -48,33 +68,36 @@ function PdfPage({ pdf, number, width, scrollRoot }) {
   </div>;
 }
 
-export default function PdfPlan({ source, online, expanded, onExpand, onClose, onSettings }) {
-  const [pdf, setPdf] = useState(null), [error, setError] = useState(''), [loading, setLoading] = useState(false);
-  const [file, setFile] = useState(null), [revision, setRevision] = useState(0), [zoom, setZoom] = useState(1), [available, setAvailable] = useState(300);
+export default function PdfPlan({ source, plan, expanded, onExpand, onClose, onSettings }) {
+  const [loaded, setLoaded] = useState(null), [error, setError] = useState(''), [loading, setLoading] = useState(false);
+  const [file, setFile] = useState(null), [zoom, setZoom] = useState(1), [available, setAvailable] = useState(300);
   const scroller = useRef(null), input = useRef(null), close = useRef(null);
-  const url = pdfSource(source);
-  const requestUrl = online && !file ? url : '';
-  useEffect(() => { setFile(null); setZoom(1); }, [source]);
+  const { url, record, phase, saved, refresh } = plan;
+  const blob = file ?? record?.blob;
+  const pdf = loaded?.pdf;
   useEffect(() => {
     const observer = new ResizeObserver(([entry]) => setAvailable(Math.max(1, entry.contentRect.width - 24)));
     observer.observe(scroller.current); return () => observer.disconnect();
   }, []);
   useEffect(() => {
-    let cancelled = false, task;
-    setPdf(null); setError(''); setLoading(!!(file || requestUrl));
-
-    if (!file && !requestUrl) return;
+    let cancelled = false, task, promoted = false;
+    setError(''); setLoading(!!blob);
+    if (!blob) { setLoaded(null); return; }
     (async () => {
       try {
-        const options = file ? { data: new Uint8Array(await file.arrayBuffer()) } : { url: requestUrl, withCredentials: false };
+        const bytes = new Uint8Array(await blob.arrayBuffer());
         if (cancelled) return;
-        task = getDocument({ ...options, isEvalSupported: false });
-        const document = await task.promise;
-        if (!cancelled) { setPdf(document); setLoading(false); }
-      } catch { if (!cancelled) { setLoading(false); setError('Не удалось загрузить PDF напрямую. Сервер может требовать вход или запрещать загрузку с другого сайта. Откройте PDF в Safari, сохраните его в «Файлы» и выберите здесь.'); } }
+        task = openPdf(bytes);
+        const pdf = await task.promise;
+        if (!cancelled) { promoted = true; setLoaded({pdf, task}); setLoading(false); }
+      } catch {
+        if (!cancelled) { setLoading(false); setError('Не удалось открыть PDF. Попробуйте выбрать другой файл или обновить план по ссылке.'); }
+      }
     })();
-    return () => { cancelled = true; task?.destroy(); };
-  }, [requestUrl, file, revision]);
+    return () => { cancelled = true; if (!promoted) task?.destroy().catch(()=>{}); };
+  }, [blob]);
+  // Keep the currently rendered PDF available until its replacement has opened.
+  useEffect(() => () => { loaded?.task.destroy().catch(()=>{}); },[loaded]);
   useEffect(() => {
     if (!expanded) return;
     const previous = document.activeElement; close.current?.focus();
@@ -85,17 +108,23 @@ export default function PdfPlan({ source, online, expanded, onExpand, onClose, o
   function selectFile(e) {
     const next = e.target.files?.[0]; e.target.value = '';
     if (!next) return;
-    if (next.size > 50 * 1024 * 1024) { setError('Выберите PDF размером до 50 МБ.'); return; }
+    if (next.size > PLAN_MAX_BYTES) { setError('Выберите PDF размером до 50 МБ.'); return; }
     setZoom(1); setFile(next);
   }
   return <section className={`pdf-plan ${expanded ? 'pdf-expanded' : ''}`} role={expanded ? 'dialog' : undefined} aria-modal={expanded || undefined} aria-label="План сцены PDF">
     <div className="pdf-toolbar">
       <span><FileText size={18} /> PDF {pdf ? `· ${pdf.numPages} стр.` : ''}</span>
       <div className="pdf-actions">
-        <button className="icon-button" aria-label="Обновить PDF" disabled={!requestUrl && !file} onClick={() => setRevision(n => n + 1)}><RefreshCw /></button>
+        <button className="icon-button" aria-label="Обновить PDF" disabled={!url || phase === 'offline' || phase === 'reading' || phase === 'refreshing'} onClick={refresh}><RefreshCw /></button>
         <button ref={close} className="icon-button" aria-label={expanded ? 'Закрыть полный экран' : 'План сцены на весь экран'} onClick={expanded ? onClose : () => onExpand(2)}>{expanded ? <X /> : <Maximize2 />}</button>
       </div>
     </div>
+    {!file && url && <p className="pdf-copy-status" role="status">
+      {record && <>Последнее обновление: <time dateTime={new Date(record.updatedAt).toISOString()}>{formatTime.format(record.updatedAt)}</time>.</>}
+      {record && (phase === 'refreshing' ? ' Проверяем новую версию…' : phase === 'failed' ? ' Не удалось обновить. Показана прежняя копия.' : phase === 'offline' ? ' Копия с устройства.' : '')}
+      {record && !saved && ' Не удалось сохранить для просмотра без сети.'}
+      {!record && 'Копии на устройстве пока нет.'}
+    </p>}
     <div className="pdf-zoom" role="group" aria-label="Масштаб документа">
       <div className="pdf-zoom-meta"><label htmlFor="plan-scale">Масштаб</label><span className="pdf-zoom-value" aria-hidden="true">{Math.round(zoom * 100)} %</span><button className="pdf-fit" type="button" disabled={!pdf || zoom === 1} onClick={() => setZoom(1)}>По ширине</button></div>
       <div className="pdf-scale-row">
@@ -107,14 +136,14 @@ export default function PdfPlan({ source, online, expanded, onExpand, onClose, o
       </div>
     </div>
     <div ref={scroller} className="pdf-scroll" tabIndex={0} aria-label="Страницы плана сцены">
-      {loading && <div className="pdf-message" role="status"><span className="loader" />Загружаем PDF…</div>}
-      {error && <div className="pdf-message" role="alert"><FileText /><p>{error}</p>{url && <a className="text-link" href={url} target="_blank" rel="noopener noreferrer">Открыть PDF в Safari <ExternalLink size={16} /></a>}<button className="secondary-button" onClick={() => input.current.click()}><Upload size={18} />Выбрать PDF из «Файлов»</button></div>}
-      {!loading && !error && !pdf && (!online && url && !file
-        ? <div className="pdf-message"><FileText /><p>План загрузится, когда вернётся интернет.</p><button className="secondary-button" onClick={() => input.current.click()}><Upload size={18} />Выбрать PDF из «Файлов»</button></div>
-        : <div className="pdf-message"><FileText /><p>Добавьте ссылку на план в настройках или откройте PDF с устройства.</p><button className="secondary-button" onClick={onSettings}>Добавить ссылку</button></div>)}
+      {!pdf && (loading || !file && (phase === 'reading' || phase === 'refreshing')) && <div className="pdf-message" role="status"><span className="loader" />Загружаем PDF…</div>}
+      {error && <div className="pdf-message" role="alert"><FileText /><p>{error}</p><button className="secondary-button" onClick={() => input.current.click()}><Upload size={18} />Выбрать PDF из «Файлов»</button></div>}
+      {!loading && !error && !pdf && !file && phase === 'failed' && <div className="pdf-message" role="alert"><FileText /><p>Не удалось загрузить план. Проверьте ссылку или откройте PDF в Safari и сохраните его в «Файлы».</p><a className="text-link" href={url} target="_blank" rel="noopener noreferrer">Открыть PDF в Safari <ExternalLink size={16} /></a></div>}
+      {!loading && !error && !pdf && !file && phase === 'offline' && <div className="pdf-message"><FileText /><p>План загрузится, когда вернётся интернет.</p><button className="secondary-button" onClick={() => input.current.click()}><Upload size={18} />Выбрать PDF из «Файлов»</button></div>}
+      {!loading && !error && !pdf && !file && phase === 'empty' && <div className="pdf-message"><FileText /><p>Добавьте ссылку на план в настройках или откройте PDF с устройства.</p><button className="secondary-button" onClick={onSettings}>Добавить ссылку</button></div>}
       {pdf && <div className="pdf-pages" style={{ width: Math.max(available + 24, available * zoom + 24) }}>{Array.from({ length: pdf.numPages }, (_, i) => <PdfPage key={i} pdf={pdf} number={i + 1} width={Math.floor(available * zoom)} scrollRoot={scroller} />)}</div>}
     </div>
-    <div className="pdf-footer"><button className="text-link" onClick={() => input.current.click()}><Upload size={16} />Открыть PDF</button>{source && <a className="text-link" href={source} target="_blank" rel="noopener noreferrer">Оригинал <ExternalLink size={16} /></a>}</div>
+    <div className="pdf-footer"><button className="text-link" onClick={() => input.current.click()}><Upload size={16} />Открыть PDF</button>{file && url && <button className="text-link" onClick={() => {setFile(null);setZoom(1);}}>К плану по ссылке</button>}{source && <a className="text-link" href={source} target="_blank" rel="noopener noreferrer">Оригинал <ExternalLink size={16} /></a>}</div>
     <input ref={input} type="file" accept="application/pdf,.pdf" hidden onChange={selectFile} />
     {file && <p className="document-help">Открыт файл с устройства. Он не отправляется на сервер и не обновляется автоматически.</p>}
   </section>;
