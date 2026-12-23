@@ -3,23 +3,56 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 
-test('offline shell stays within its Pages path and ignores remote documents', async () => {
-  const script = await readFile(new URL('../public/sw.js', import.meta.url), 'utf8');
-  for (const base of ['/', '/zakulisie/']) {
-    const listeners = {}, cached = [];
-    const origin = 'https://example.github.io';
-    vm.runInNewContext(script, {
-      URL,
-      self: { registration: { scope: origin + base }, location: { origin }, addEventListener: (event, fn) => listeners[event] = fn },
-      caches: { open: async () => ({ addAll: urls => cached.push(...urls) }) },
+const template = await readFile(new URL('../public/sw.js', import.meta.url), 'utf8');
+const build = { id: 'test-build', shell: 'offline-shell-test.html',
+  assets: ['assets/index-test.js', 'assets/index-test.css', 'assets/PdfPlan-test.js', 'assets/pdf.worker-test.mjs'] };
+const origin = 'https://example.github.io';
+
+for (const base of ['/', '/zakulisie/']) {
+  test(`fresh offline launch serves only its precached build (${base})`, async () => {
+    const listeners = {}, cached = new Map(), network = [];
+    let claimed = false;
+    const cache = {
+      addAll: async requests => {
+        for (const request of requests) {
+          assert.equal(request.cache, 'reload');
+          cached.set(request.url, new Response(request.url));
+        }
+      },
+      match: async key => cached.get(key.url || key)?.clone(),
+    };
+    vm.runInNewContext(template.replace('const BUILD = null;', `const BUILD = ${JSON.stringify(build)};`), {
+      URL, Request,
+      self: {
+        registration: { scope: origin + base },
+        addEventListener: (event, fn) => { listeners[event] = fn; },
+        clients: { claim: async () => { claimed = true; } },
+      },
+      caches: { open: async () => cache, keys: async () => [] },
+      fetch: async request => { network.push(request.url); throw new Error('Offline'); },
     });
-    await new Promise((resolve, reject) => listeners.install({ waitUntil: p => p.then(resolve, reject) }));
-    assert.ok(cached.includes(base + 'index.html'));
-    assert.ok(cached.includes(base + 'assets/backstage-logo-mask.png'));
-    assert.ok(cached.includes(base + 'assets/backstage-icon-180.png'));
-    assert.ok(cached.every(path => path.startsWith(base)));
-    for (const url of ['https://camera.example/video', origin + base + 'file.pdf?token=private', ...(base === '/' ? [] : [origin + '/other-app/assets/private.js'])]) {
-      listeners.fetch({ request: { method: 'GET', url }, respondWith: () => assert.fail('private or other-app resource intercepted') });
+    function lifecycle(event) {
+      return new Promise((resolve, reject) => listeners[event]({ waitUntil: p => p.then(resolve, reject) }));
     }
-  }
-});
+    function fetch(path, mode = 'same-origin', headers = new Headers(), method = 'GET') {
+      let response;
+      listeners.fetch({ request: { method, url: new URL(path, origin + base).href, mode, headers },
+        respondWith: p => { response = p; } });
+      return response;
+    }
+    await lifecycle('install');
+    await lifecycle('activate');
+    assert.equal(claimed, true);
+    assert.deepEqual([...cached.keys()], [build.shell, ...build.assets].map(path => origin + base + path));
+    assert.equal(await (await fetch('?start=installed', 'navigate')).text(), origin + base + build.shell);
+    assert.equal(await (await fetch('index.html', 'navigate')).text(), origin + base + build.shell);
+    for (const path of build.assets) assert.equal(await (await fetch(path)).text(), origin + base + path);
+    assert.equal(network.length, 0, 'shell launch does not wait on a network request');
+    for (const path of ['https://camera.example/video', 'work-plan.pdf', 'assets/internal-plan.pdf', 'assets/index-test.js?token=private', '/other-app/assets/index-test.js']) {
+      assert.equal(fetch(path), undefined);
+      assert.equal(fetch(path, 'navigate'), undefined);
+    }
+    assert.equal(fetch(build.assets[0], 'same-origin', new Headers({ range: 'bytes=0-5' })), undefined);
+    assert.equal(fetch('', 'navigate', new Headers(), 'POST'), undefined);
+  });
+}

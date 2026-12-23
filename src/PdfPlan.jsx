@@ -48,11 +48,12 @@ function PdfPage({ pdf, number, width, scrollRoot }) {
   </div>;
 }
 
-export default function PdfPlan({ source, expanded, onExpand, onClose, onSettings }) {
+export default function PdfPlan({ source, online, expanded, onExpand, onClose, onSettings }) {
   const [pdf, setPdf] = useState(null), [error, setError] = useState(''), [loading, setLoading] = useState(false);
   const [file, setFile] = useState(null), [revision, setRevision] = useState(0), [zoom, setZoom] = useState(1), [available, setAvailable] = useState(300);
   const scroller = useRef(null), input = useRef(null), close = useRef(null);
   const url = pdfSource(source);
+  const requestUrl = online && !file ? url : '';
   useEffect(() => { setFile(null); setZoom(1); }, [source]);
   useEffect(() => {
     const observer = new ResizeObserver(([entry]) => setAvailable(Math.max(1, entry.contentRect.width - 24)));
@@ -60,12 +61,12 @@ export default function PdfPlan({ source, expanded, onExpand, onClose, onSetting
   }, []);
   useEffect(() => {
     let cancelled = false, task;
-    setPdf(null); setError(''); setLoading(!!(file || url));
+    setPdf(null); setError(''); setLoading(!!(file || requestUrl));
 
-    if (!file && !url) return;
+    if (!file && !requestUrl) return;
     (async () => {
       try {
-        const options = file ? { data: new Uint8Array(await file.arrayBuffer()) } : { url, withCredentials: false };
+        const options = file ? { data: new Uint8Array(await file.arrayBuffer()) } : { url: requestUrl, withCredentials: false };
         if (cancelled) return;
         task = getDocument({ ...options, isEvalSupported: false });
         const document = await task.promise;
@@ -73,7 +74,7 @@ export default function PdfPlan({ source, expanded, onExpand, onClose, onSetting
       } catch { if (!cancelled) { setLoading(false); setError('Не удалось загрузить PDF напрямую. Сервер может требовать вход или запрещать загрузку с другого сайта. Откройте PDF в Safari, сохраните его в «Файлы» и выберите здесь.'); } }
     })();
     return () => { cancelled = true; task?.destroy(); };
-  }, [url, file, revision]);
+  }, [requestUrl, file, revision]);
   useEffect(() => {
     if (!expanded) return;
     const previous = document.activeElement; close.current?.focus();
@@ -91,7 +92,7 @@ export default function PdfPlan({ source, expanded, onExpand, onClose, onSetting
     <div className="pdf-toolbar">
       <span><FileText size={18} /> PDF {pdf ? `· ${pdf.numPages} стр.` : ''}</span>
       <div className="pdf-actions">
-        <button className="icon-button" aria-label="Обновить PDF" disabled={!url && !file} onClick={() => setRevision(n => n + 1)}><RefreshCw /></button>
+        <button className="icon-button" aria-label="Обновить PDF" disabled={!requestUrl && !file} onClick={() => setRevision(n => n + 1)}><RefreshCw /></button>
         <button ref={close} className="icon-button" aria-label={expanded ? 'Закрыть полный экран' : 'План сцены на весь экран'} onClick={expanded ? onClose : () => onExpand(2)}>{expanded ? <X /> : <Maximize2 />}</button>
       </div>
     </div>
@@ -108,7 +109,9 @@ export default function PdfPlan({ source, expanded, onExpand, onClose, onSetting
     <div ref={scroller} className="pdf-scroll" tabIndex={0} aria-label="Страницы плана сцены">
       {loading && <div className="pdf-message" role="status"><span className="loader" />Загружаем PDF…</div>}
       {error && <div className="pdf-message" role="alert"><FileText /><p>{error}</p>{url && <a className="text-link" href={url} target="_blank" rel="noopener noreferrer">Открыть PDF в Safari <ExternalLink size={16} /></a>}<button className="secondary-button" onClick={() => input.current.click()}><Upload size={18} />Выбрать PDF из «Файлов»</button></div>}
-      {!loading && !error && !pdf && <div className="pdf-message"><FileText /><p>Добавьте ссылку на план в настройках или откройте PDF с устройства.</p><button className="secondary-button" onClick={onSettings}>Добавить ссылку</button></div>}
+      {!loading && !error && !pdf && (!online && url && !file
+        ? <div className="pdf-message"><FileText /><p>План загрузится, когда вернётся интернет.</p><button className="secondary-button" onClick={() => input.current.click()}><Upload size={18} />Выбрать PDF из «Файлов»</button></div>
+        : <div className="pdf-message"><FileText /><p>Добавьте ссылку на план в настройках или откройте PDF с устройства.</p><button className="secondary-button" onClick={onSettings}>Добавить ссылку</button></div>)}
       {pdf && <div className="pdf-pages" style={{ width: Math.max(available + 24, available * zoom + 24) }}>{Array.from({ length: pdf.numPages }, (_, i) => <PdfPage key={i} pdf={pdf} number={i + 1} width={Math.floor(available * zoom)} scrollRoot={scroller} />)}</div>}
     </div>
     <div className="pdf-footer"><button className="text-link" onClick={() => input.current.click()}><Upload size={16} />Открыть PDF</button>{source && <a className="text-link" href={source} target="_blank" rel="noopener noreferrer">Оригинал <ExternalLink size={16} /></a>}</div>

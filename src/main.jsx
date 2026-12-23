@@ -17,7 +17,7 @@ const titles = ['Камеры','План сцены','Настройки'];
 const icons = [<Video />, <Grid2X2 />, <SettingsIcon />];
 const navItems = titles.map((label, i) => ({label, icon: icons[i]}));
 const StableGlassNav = React.memo(GlassNav);
-const modeLabels = { empty:'Ссылка не добавлена', loading:'Открытие…', loaded:'Страница загружена', playing:'Видео воспроизводится', error:'Не удалось загрузить', waiting:'Ожидание ответа' };
+const modeLabels = { empty:'Ссылка не добавлена', offline:'Ожидание сети', loading:'Открытие…', loaded:'Страница загружена', playing:'Видео воспроизводится', error:'Не удалось загрузить', waiting:'Ожидание ответа' };
 const storage = { getItem:key=>window.localStorage.getItem(key), setItem:(key,value)=>window.localStorage.setItem(key,value) };
 function IconButton({ label, children, ...props }) { return <button className="icon-button" aria-label={label} title={label} {...props}>{children}</button>; }
 function ResourceLink({ href, children, className = 'text-link' }) { return <a className={className} href={href} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">{children}<ExternalLink size={16} aria-hidden="true" /></a>; }
@@ -33,17 +33,17 @@ function releaseVideoOnUnmount(video) {
   return () => { video.pause(); video.removeAttribute('src'); video.load(); };
 }
 
-function MediaView({ id, title, source, mode = 'page', document = false, expanded, onExpand, onClose, onSettings }) {
+function MediaView({ id, title, source, online, mode = 'page', document = false, expanded, onExpand, onClose, onSettings }) {
   const [revision,setRevision] = useState(0);
-  const [status,setStatus] = useState(source ? 'loading' : 'empty');
+  const [status,setStatus] = useState(source ? (online ? 'loading' : 'offline') : 'empty');
   const close = useRef(null);
   const activeBefore = useRef(null);
   useEffect(() => {
-    const next = source ? 'loading' : 'empty'; setStatus(next);
-    if (!source) return;
+    const next = source ? (online ? 'loading' : 'offline') : 'empty'; setStatus(next);
+    if (!source || !online) return;
     const timeout = setTimeout(() => { setStatus(s => s === 'loading' ? 'waiting' : s); },20000);
     return () => clearTimeout(timeout);
-  },[source,revision]);
+  },[source,revision,online]);
   useEffect(() => {
     if (!expanded) return;
     activeBefore.current = window.document.activeElement;
@@ -57,17 +57,18 @@ function MediaView({ id, title, source, mode = 'page', document = false, expande
     <header className="camera-heading" inert={expanded || undefined}>
       <div className={`status-dot ${status === 'playing' ? 'is-playing' : status === 'error' ? 'is-error' : ''}`} />
       <div className="camera-label"><h2>{title}</h2><span aria-live="polite">{modeLabels[status]}</span></div>
-      <IconButton label={`Обновить: ${title}`} disabled={!source} onClick={retry}><RefreshCw /></IconButton>
-      <IconButton label={`${title} на весь экран`} disabled={!source} onClick={()=>onExpand(id)}><Maximize2 /></IconButton>
+      <IconButton label={`Обновить: ${title}`} disabled={!source || !online} onClick={retry}><RefreshCw /></IconButton>
+      <IconButton label={`${title} на весь экран`} disabled={!source || !online} onClick={()=>onExpand(id)}><Maximize2 /></IconButton>
     </header>
     <div className={`media-frame ${document ? 'document-frame' : ''} ${expanded ? 'is-expanded' : ''}`}
       data-glass-skip="" role={expanded ? 'dialog' : undefined} aria-modal={expanded ? 'true' : undefined} aria-label={expanded ? title : undefined}>
       {expanded && <div className="viewer-toolbar"><span>{title}</span><button ref={close} className="icon-button" aria-label="Закрыть полный экран" onClick={onClose}><X /></button></div>}
       {!source ? <div className="empty-media"><div className="empty-symbol">{document ? <FileText /> : <Camera />}</div><p>{document ? 'Актуальный план — под рукой' : 'Всё начинается со сцены'}</p><span>{document ? 'Добавьте ссылку на документ в настройках.' : 'Добавьте ссылку, чтобы открыть трансляцию.'}</span><button className="empty-action" onClick={onSettings}>Добавить ссылку<ChevronRight size={16} /></button></div>
+        : !online ? <div className="empty-media"><div className="empty-symbol"><WifiOff /></div><p>Камера загрузится, когда вернётся интернет.</p></div>
         : mode === 'video' && !document ? <video key={`${source}:${revision}`} ref={releaseVideoOnUnmount} src={source} controls playsInline muted autoPlay preload="metadata" onPlaying={()=>setStatus('playing')} onLoadedMetadata={()=>setStatus('loaded')} onError={()=>setStatus('error')} aria-label={title} />
         : <iframe key={`${source}:${revision}`} src={source} title={title} referrerPolicy="no-referrer" allow="autoplay; fullscreen; picture-in-picture" allowFullScreen
             sandbox="allow-scripts allow-same-origin allow-forms allow-presentation allow-downloads" onLoad={()=>setStatus('loaded')} onError={()=>setStatus('error')} />}
-      {source && ['loading','waiting','error'].includes(status) && <div className={`media-notice ${status !== 'error' ? 'nonblocking' : ''}`} role="status">
+      {online && source && ['loading','waiting','error'].includes(status) && <div className={`media-notice ${status !== 'error' ? 'nonblocking' : ''}`} role="status">
         {status === 'loading' ? <><span className="loader" />Открываем {document ? 'документ' : 'трансляцию'}…</> : status === 'waiting' ? <>Плеер пока не ответил. Можно открыть его в Safari.</> : <>Не удалось загрузить ресурс. Проверьте ссылку или откройте её в Safari.</>}
       </div>}
       {expanded && source && <ResourceLink className="viewer-external" href={source}>Открыть в Safari</ResourceLink>}
@@ -151,7 +152,7 @@ function Settings({ page, settings, onSave, onTheme, onAppearance, updateAvailab
       {settings.motion ? <GlassSegmented className="startup-segments" aria-label="Стартовый экран" options={['Камеры','План','Последний']} value={['cameras','plan','last'].indexOf(settings.start)} onChange={index=>onAppearance('start',['cameras','plan','last'][index])} intensity={settings.glass?2:1}/>
         : <div className="native-start" role="group" aria-label="Стартовый экран">{['Камеры','План','Последний'].map((label,index)=><button key={label} aria-pressed={settings.start===['cameras','plan','last'][index]} onClick={()=>onAppearance('start',['cameras','plan','last'][index])}>{label}</button>)}</div>}
     </section>}
-    {page==='about' && <section className="surface"><div className="section-row"><span className="backstage-logo" aria-hidden="true"/><div><h2>Backstage</h2><p>Веб-версия · 0.3.8</p></div></div><p className="body-copy">Независимое некоммерческое приложение для сотрудников театра. Не является официальным программным продуктом театра.</p>
+    {page==='about' && <section className="surface"><div className="section-row"><span className="backstage-logo" aria-hidden="true"/><div><h2>Backstage</h2><p>Веб-версия · 0.3.9</p></div></div><p className="body-copy">Независимое некоммерческое приложение для сотрудников театра. Не является официальным программным продуктом театра.</p>
       <p className="field-help">Чтобы добавить на главный экран iPhone: в Safari откройте меню «Поделиться», затем «На экран “Домой”».</p>
       {updateAvailable && <button className="secondary-button" onClick={activateUpdate}><RefreshCw size={18}/>Обновить веб-приложение</button>}
     </section>}
@@ -267,8 +268,14 @@ function App() {
     return ()=>window.removeEventListener('popstate',close);
   },[tab,settingsPage,expanded,cancelExit,changeRoute]);
   useEffect(()=>{
-    const network=()=>setOnline(navigator.onLine); window.addEventListener('online',network); window.addEventListener('offline',network);
-    return ()=>{window.removeEventListener('online',network);window.removeEventListener('offline',network);};
+    const network=()=>setOnline(navigator.onLine);
+    const events=['online','offline','pageshow'];
+    events.forEach(event=>window.addEventListener(event,network));
+    document.addEventListener('visibilitychange',network);
+    return ()=>{
+      events.forEach(event=>window.removeEventListener(event,network));
+      document.removeEventListener('visibilitychange',network);
+    };
   },[]);
   useLayoutEffect(()=>{
     const shell=viewportShell.current;
@@ -320,15 +327,33 @@ function App() {
   },[tab,settingsPage]);
   useEffect(()=>{
     if(!('serviceWorker' in navigator) || !import.meta.env.PROD) return;
-    navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`, { scope: import.meta.env.BASE_URL }).then(reg=>{
+    let checkedAt=0;
+    const check=()=>{
+      const reg=registration.current;
+      if(!reg || !navigator.onLine || document.hidden || Date.now()-checkedAt<60000) return;
+      checkedAt=Date.now();
+      reg.update().catch(()=>{});
+    };
+    navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`, { scope: import.meta.env.BASE_URL, updateViaCache:'none' }).then(reg=>{
       registration.current=reg; if(reg.waiting) setUpdate(reg.waiting);
-      reg.addEventListener('updatefound',()=>{ const worker=reg.installing; worker?.addEventListener('statechange',()=>{if(worker.state==='installed' && navigator.serviceWorker.controller) setUpdate(worker);}); });
+      const watchInstall=()=>{ const worker=reg.installing; worker?.addEventListener('statechange',()=>{if(worker.state==='installed' && navigator.serviceWorker.controller) setUpdate(worker);}); };
+      reg.addEventListener('updatefound',watchInstall);
+      watchInstall();
+      check();
     }).catch(()=>{});
+    window.addEventListener('online',check);
+    window.addEventListener('pageshow',check);
+    document.addEventListener('visibilitychange',check);
     let refreshing=false; const changed=()=>{ if(!refreshing && navigator.serviceWorker.controller && registration.current?.active) { refreshing=true; location.reload(); } };
     // Reload only after the user has explicitly accepted an update.
     const accept=()=>{ navigator.serviceWorker.addEventListener('controllerchange',changed,{once:true}); };
     window.addEventListener('novat-accept-update',accept);
-    return()=>{window.removeEventListener('novat-accept-update',accept);navigator.serviceWorker.removeEventListener('controllerchange',changed);};
+    return()=>{
+      window.removeEventListener('online',check); window.removeEventListener('pageshow',check);
+      document.removeEventListener('visibilitychange',check);
+      window.removeEventListener('novat-accept-update',accept);
+      navigator.serviceWorker.removeEventListener('controllerchange',changed);
+    };
   },[]);
   const activeCamera=selectedCamera ?? (!settings.camera1 && settings.camera2 ? 1 : 0);
   const cameraIds=settings.dataSaver ? [activeCamera] : [0,1];
@@ -342,7 +367,7 @@ function App() {
     <div className="app-shell" key={route} ref={routeShell} data-route-enter={settings.motion ? presented.stage??undefined : undefined}>
     <AppHeader tab={tab} page={tab==='settings'?settingsPage:null} onBack={backToSettings} heading={heading} expanded={expanded!==null}/>
     <main id="content">
-      {!online && <div className="info-banner" role="status"><WifiOff size={20}/><span>Нет подключения. Для камер и документа нужна сеть.</span></div>}
+      {!online && <div className="info-banner" role="status"><WifiOff size={20}/><span>Без интернета. Камеры и план по ссылке загрузятся, когда сеть вернётся.</span></div>}
       {error && <div className="info-banner" role="alert">{error}</div>}
       {tab==='cameras' && <>
         <section className="surface camera-traffic" aria-label="Режим трансляций" inert={expanded!==null || undefined}>
@@ -354,11 +379,11 @@ function App() {
           </div>}
         </section>
         <div className={`camera-list ${settings.dataSaver ? 'camera-list--single' : ''}`}>{cameraIds.map(index=><article className="surface camera-card" key={index} inert={expanded!==null && expanded!==index || undefined}>
-          <MediaView id={index} title={`Камера ${index+1}`} source={settings[`camera${index+1}`]} mode={settings[`mode${index+1}`]} expanded={expanded===index} onExpand={expand} onClose={closeViewer} onSettings={openSettings}/>
+          <MediaView online={online} id={index} title={`Камера ${index+1}`} source={settings[`camera${index+1}`]} mode={settings[`mode${index+1}`]} expanded={expanded===index} onExpand={expand} onClose={closeViewer} onSettings={openSettings}/>
         </article>)}</div>
         <aside className="quiet-note" inert={expanded!==null || undefined}><ShieldCheck size={18}/><p>Только ваши рабочие ссылки.<br/>Добавляются в настройках этого устройства.</p></aside>
       </>}
-      {tab==='plan' && <article className="surface camera-card document-card" data-glass-skip=""><React.Suspense fallback={<p className="pdf-message" role="status">Открываем просмотрщик PDF…</p>}><PdfPlan source={settings.plan} expanded={expanded===2} onExpand={expand} onClose={closeViewer} onSettings={openSettings}/></React.Suspense></article>}
+      {tab==='plan' && <article className="surface camera-card document-card" data-glass-skip=""><React.Suspense fallback={<p className="pdf-message" role="status">Открываем просмотрщик PDF…</p>}><PdfPlan source={settings.plan} online={online} expanded={expanded===2} onExpand={expand} onClose={closeViewer} onSettings={openSettings}/></React.Suspense></article>}
       {tab==='settings' && (settingsPage ? <Settings key={settingsPage} page={settingsPage} settings={settings} onSave={persist} onTheme={value=>appearance('theme',value)} onAppearance={appearance} updateAvailable={!!update} activateUpdate={()=>{window.dispatchEvent(new Event('novat-accept-update'));update?.postMessage('ACTIVATE_UPDATE');}}/> : <SettingsMenu onSelect={selectSettingsPage} updateAvailable={!!update}/>)}
     </main>
     </div>
