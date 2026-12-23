@@ -167,10 +167,13 @@ body {transition:background-color 900ms cubic-bezier(.26,.65,.3,1), color 550ms 
   position:fixed;inset:0;z-index:1;
   bottom:auto; height:var(--visible-bottom,100%);
 }
+/* Stop the Home Screen canvas from bouncing if a gesture reaches the root. */
+:root[data-ios-home] {overscroll-behavior-y:none}
 :root[data-ios-home] .app-viewport:not([data-keyboard]) {bottom:0;height:auto}
 .app-scroll {
   position:absolute;inset:0;overflow:auto;overflow-x:hidden;
-  overscroll-behavior-y:contain;
+  /* Contain still allows a local bounce; none keeps the header at the top. */
+  overscroll-behavior-y:none;
 }
 .viewer-open .app-scroll {overflow:hidden}
 .app-shell {padding-bottom:calc(var(--nav-size) + var(--dock-inset) + 20px)}
