@@ -1,6 +1,6 @@
 export const KEY = 'novat-web-settings-v1';
 export const defaults = Object.freeze({
-  theme: 'dark', motion: true, glass: true, dataSaver: false, start: 'cameras',
+  theme: 'dark', motion: true, glass: true, snow: false, dataSaver: false, start: 'cameras',
   camera1: '', camera2: '', plan: '', mode1: 'page', mode2: 'page',
 });
 
@@ -20,7 +20,7 @@ export function normalizeSettings(value = {}) {
   }
   if (value.theme === 'light') result.theme = 'light';
   if (value.start === 'plan' || value.start === 'last') result.start = value.start;
-  for (const flag of ['motion','glass','dataSaver']) if (typeof value[flag] === 'boolean') result[flag] = value[flag];
+  for (const flag of ['motion','glass','snow','dataSaver']) if (typeof value[flag] === 'boolean') result[flag] = value[flag];
   for (const mode of ['mode1','mode2']) if (value[mode] === 'video') result[mode] = 'video';
   return result;
 }
@@ -46,7 +46,7 @@ export function initialTab(settings, storage) {
 
 export function diagnosticReport(settings, states, checks, environment) {
   return JSON.stringify({
-    app: 'Backstage', version: '0.4.0', created: new Date().toISOString(),
+    app: 'Backstage', version: '0.4.1', created: new Date().toISOString(),
     theme: settings.theme, glass: settings.glass, motion: settings.motion,
     configured: { camera1: !!settings.camera1, camera2: !!settings.camera2, plan: !!settings.plan },
     modes: [settings.mode1, settings.mode2], states: states.map(s => ['empty','loading','loaded','playing','error','waiting'].includes(s) ? s : 'unknown'),

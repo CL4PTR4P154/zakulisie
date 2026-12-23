@@ -447,3 +447,8 @@ body {transition:background-color 900ms cubic-bezier(.26,.65,.3,1), color 550ms 
 @media (prefers-reduced-transparency:reduce) {
   .app-shell > #content::before {background:var(--bg)}
 }
+
+/* Decoration stays outside the scrolling content and never receives input. */
+.backstage-snow{position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none}
+.app-viewport[data-keyboard]>.backstage-snow{display:none}
+@media (prefers-reduced-motion:reduce){.backstage-snow{display:none}}

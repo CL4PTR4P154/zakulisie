@@ -1,3 +1,4 @@
+import Snowfall from './Snowfall.jsx';
 import ThemeSlider from './ThemeSlider.jsx';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -131,6 +132,7 @@ function Settings({ page, settings, onSave, onTheme, onAppearance, updateAvailab
     {page==='appearance' && <section className="surface appearance"><div className="section-row"><Palette className="section-icon" /><h2>Тема и эффекты</h2></div>
       <div className="preference-row"><div><span>День и ночь</span><small>Нажмите или передвиньте линзу</small></div><ThemeSlider dark={settings.theme==='dark'} onChange={value=>onTheme(value?'dark':'light')} motion={settings.motion}/></div>
       <div className="preference-row"><div><span>Liquid Glass</span><small>Стеклянная линза и мягкие блики</small></div><Toggle label="Liquid Glass" checked={settings.glass} onChange={v=>onAppearance('glass',v)} motion={settings.motion}/></div>
+      <div className="preference-row"><div><span>Снегопад</span><small>Падающий снег в шапке и по краям</small></div><Toggle label="Снегопад" checked={settings.snow} onChange={v=>onAppearance('snow',v)} motion={false}/></div>
       <div className="preference-row"><div><span>Анимации интерфейса</span><small>С учётом настроек движения iPhone</small></div><Toggle label="Анимации интерфейса" checked={settings.motion} onChange={v=>onAppearance('motion',v)} motion={settings.motion}/></div>
     </section>}
     {page==='links' && <section className="surface" id="links"><div className="section-row"><LinkIcon className="section-icon"/><div><h2>Рабочие ссылки</h2></div></div>
@@ -153,7 +155,7 @@ function Settings({ page, settings, onSave, onTheme, onAppearance, updateAvailab
       {settings.motion ? <GlassSegmented className="startup-segments" aria-label="Стартовый экран" options={['Камеры','План','Последний']} value={['cameras','plan','last'].indexOf(settings.start)} onChange={index=>onAppearance('start',['cameras','plan','last'][index])} intensity={settings.glass?2:1}/>
         : <div className="native-start" role="group" aria-label="Стартовый экран">{['Камеры','План','Последний'].map((label,index)=><button key={label} aria-pressed={settings.start===['cameras','plan','last'][index]} onClick={()=>onAppearance('start',['cameras','plan','last'][index])}>{label}</button>)}</div>}
     </section>}
-    {page==='about' && <section className="surface"><div className="section-row"><span className="backstage-logo" aria-hidden="true"/><div><h2>Backstage</h2><p>Веб-версия · 0.4.0</p></div></div><p className="body-copy">Независимое некоммерческое приложение для сотрудников театра. Не является официальным программным продуктом театра.</p>
+    {page==='about' && <section className="surface"><div className="section-row"><span className="backstage-logo" aria-hidden="true"/><div><h2>Backstage</h2><p>Веб-версия · 0.4.1</p></div></div><p className="body-copy">Независимое некоммерческое приложение для сотрудников театра. Не является официальным программным продуктом театра.</p>
       <p className="field-help">Чтобы добавить на главный экран iPhone: в Safari откройте меню «Поделиться», затем «На экран “Домой”».</p>
       {updateAvailable && <button className="secondary-button" onClick={activateUpdate}><RefreshCw size={18}/>Обновить веб-приложение</button>}
     </section>}
@@ -364,6 +366,7 @@ function App() {
     : <nav className="fallback-nav" aria-label="Основные разделы" role="tablist">{titles.map((label,index)=><button role="tab" key={label} aria-selected={tab===tabs[index]} onClick={()=>selectTab(index)}>{icons[index]}<span>{label}</span></button>)}</nav>;
   return <>
     <div className="app-viewport" ref={viewportShell}>
+    {settings.snow && settings.motion && expanded===null && <Snowfall theme={settings.theme}/>}
     {themeSweep > 0 && <div className="theme-sweep" aria-hidden="true" key={themeSweep}/>}
     <div className="app-scroll" ref={scrollArea}>
     <div className="app-shell" key={route} ref={routeShell} data-route-enter={settings.motion ? presented.stage??undefined : undefined}>
