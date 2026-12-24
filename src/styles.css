@@ -36,4 +36,4 @@ body:before{z-index:0}.app-shell{position:relative;z-index:1}
 
 .backstage-logo{display:block;width:58px;height:65px;flex:none;background:var(--text);-webkit-mask:url("/assets/backstage-logo-mask.png") center/contain no-repeat;mask:url("/assets/backstage-logo-mask.png") center/contain no-repeat}
 
-.pdf-copy-status{padding:0 10px 9px;color:var(--muted);font-size:.75rem;line-height:1.55}.pdf-copy-status time{font-weight:650;color:var(--text)}
+

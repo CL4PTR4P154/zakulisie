@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { FileText, Maximize2, X, Minus, Plus, RefreshCw, Upload, ExternalLink } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import PlanStatusToast from './PlanStatusToast.jsx';
+import { FileText, Info, Maximize2, X, Minus, Plus, RefreshCw, Upload, ExternalLink } from 'lucide-react';
 import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { PLAN_MAX_BYTES } from './plan-storage.mjs';
@@ -23,7 +25,6 @@ export async function validatePlanPdf(blob, signal) {
     await task.destroy().catch(()=>{});
   }
 }
-const formatTime = new Intl.DateTimeFormat('ru-RU', { dateStyle:'medium', timeStyle:'short' });
 
 // Keep the previous bitmap visible until its replacement is ready. Zoom never clears a live canvas.
 function PdfPage({ pdf, number, width, scrollRoot }) {
@@ -68,9 +69,10 @@ function PdfPage({ pdf, number, width, scrollRoot }) {
   </div>;
 }
 
-export default function PdfPlan({ source, plan, expanded, onExpand, onClose, onSettings }) {
+export default function PdfPlan({ source, plan, toastHost, expanded, onExpand, onClose, onSettings }) {
   const [loaded, setLoaded] = useState(null), [error, setError] = useState(''), [loading, setLoading] = useState(false);
   const [file, setFile] = useState(null), [zoom, setZoom] = useState(1), [available, setAvailable] = useState(300);
+  const [statusRequest, showStatus] = useState(0);
   const scroller = useRef(null), input = useRef(null), close = useRef(null);
   const { url, record, phase, saved, refresh } = plan;
   const blob = file ?? record?.blob;
@@ -111,20 +113,18 @@ export default function PdfPlan({ source, plan, expanded, onExpand, onClose, onS
     if (next.size > PLAN_MAX_BYTES) { setError('Выберите PDF размером до 50 МБ.'); return; }
     setZoom(1); setFile(next);
   }
+  const statusToast = !file && url && <PlanStatusToast phase={phase} record={record} saved={saved} request={statusRequest} expanded={expanded}/>;
+  const caption = <><FileText size={18}/><span>PDF {pdf ? `· ${pdf.numPages} стр.` : ''}</span></>;
   return <section className={`pdf-plan ${expanded ? 'pdf-expanded' : ''}`} role={expanded ? 'dialog' : undefined} aria-modal={expanded || undefined} aria-label="План сцены PDF">
     <div className="pdf-toolbar">
-      <span><FileText size={18} /> PDF {pdf ? `· ${pdf.numPages} стр.` : ''}</span>
+      {!file && url
+        ? <button type="button" className="pdf-status-trigger" aria-label="Последнее обновление PDF" title="Последнее обновление PDF" onClick={()=>showStatus(n=>n+1)}>{caption}<Info size={13} aria-hidden="true"/></button>
+        : <span>{caption}</span>}
       <div className="pdf-actions">
         <button className="icon-button" aria-label="Обновить PDF" disabled={!url || phase === 'offline' || phase === 'reading' || phase === 'refreshing'} onClick={refresh}><RefreshCw /></button>
         <button ref={close} className="icon-button" aria-label={expanded ? 'Закрыть полный экран' : 'План сцены на весь экран'} onClick={expanded ? onClose : () => onExpand(2)}>{expanded ? <X /> : <Maximize2 />}</button>
       </div>
     </div>
-    {!file && url && <p className="pdf-copy-status" role="status">
-      {record && <>Последнее обновление: <time dateTime={new Date(record.updatedAt).toISOString()}>{formatTime.format(record.updatedAt)}</time>.</>}
-      {record && (phase === 'refreshing' ? ' Проверяем новую версию…' : phase === 'failed' ? ' Не удалось обновить. Показана прежняя копия.' : phase === 'offline' ? ' Копия с устройства.' : '')}
-      {record && !saved && ' Не удалось сохранить для просмотра без сети.'}
-      {!record && 'Копии на устройстве пока нет.'}
-    </p>}
     <div className="pdf-zoom" role="group" aria-label="Масштаб документа">
       <div className="pdf-zoom-meta"><label htmlFor="plan-scale">Масштаб</label><span className="pdf-zoom-value" aria-hidden="true">{Math.round(zoom * 100)} %</span><button className="pdf-fit" type="button" disabled={!pdf || zoom === 1} onClick={() => setZoom(1)}>По ширине</button></div>
       <div className="pdf-scale-row">
@@ -145,6 +145,7 @@ export default function PdfPlan({ source, plan, expanded, onExpand, onClose, onS
     </div>
     <div className="pdf-footer"><button className="text-link" onClick={() => input.current.click()}><Upload size={16} />Открыть PDF</button>{file && url && <button className="text-link" onClick={() => {setFile(null);setZoom(1);}}>К плану по ссылке</button>}{source && <a className="text-link" href={source} target="_blank" rel="noopener noreferrer">Оригинал <ExternalLink size={16} /></a>}</div>
     <input ref={input} type="file" accept="application/pdf,.pdf" hidden onChange={selectFile} />
+    {statusToast && (expanded ? statusToast : toastHost.current && createPortal(statusToast,toastHost.current))}
     {file && <p className="document-help">Открыт файл с устройства. Он не отправляется на сервер и не обновляется автоматически.</p>}
   </section>;
 }
