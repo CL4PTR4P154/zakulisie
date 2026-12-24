@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#30234f" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="description" content="Backstage — камеры и план сцены. Веб-версия для iPhone." />
+    <link rel="manifest" href="/zakulisie/manifest.webmanifest" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/zakulisie/assets/backstage-icon-32.png" />
+    <meta name="apple-mobile-web-app-title" content="Backstage" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/zakulisie/assets/backstage-icon-180.png" />
+    <title>Backstage</title>
+    <style>
+      :root { --status-tint: #30234f; }
+      :root[data-theme="light"] { --status-tint: #c296db; }
+      /* With viewport-fit=auto, iOS owns the area behind the clock. Give
+         its canvas sampler the header tint without moving the viewport. */
+      :root[data-ios-home] { background-color: var(--status-tint); }
+    </style>
+    <script src="/zakulisie/theme.js"></script>
+    <script type="module" crossorigin src="/zakulisie/assets/index-B39HI8wu.js"></script>
+    <link rel="stylesheet" crossorigin href="/zakulisie/assets/index-BOm5XoIP.css">
+  </head>
+  <body>
+    <div class="status-bar-tint" aria-hidden="true"></div>
+    <div id="root"></div>
+    <noscript>Для работы камер и настроек включите JavaScript в браузере.</noscript>
+  </body>
+</html>
