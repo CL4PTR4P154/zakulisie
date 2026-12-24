@@ -1,0 +1,50 @@
+.festive-flyby {
+  position:absolute; z-index:4; inset:0 0 auto; max-width:860px; margin-inline:auto; height:174px;
+  pointer-events:none; overflow:hidden; contain:paint;
+  --flight-width:min(100vw,860px);
+  --flight-height:max(26px,calc(env(safe-area-inset-top,0px) + 10px));
+  --festive-rim:#23194483;
+}
+:root[data-theme=light] .festive-flyby {--festive-rim:#51317290}
+.app-viewport[data-keyboard]>.festive-flyby {display:none}
+.festive-sleigh-track {
+  position:absolute;left:-112px;top:var(--flight-height);width:84px;
+  animation:festive-flight 3.8s linear both;
+}
+.festive-sleigh {
+  position:relative;animation:festive-bob .94s ease-in-out infinite alternate;
+  filter:drop-shadow(0 2px 3px var(--festive-rim));
+}
+.festive-sleigh svg,.festive-gift svg {display:block;width:100%;height:auto}
+.festive-trail {position:absolute;top:73%;right:95%;width:52px;color:#ffe4a8}
+.festive-trail i {
+  position:absolute;right:calc(var(--spark) * 5px);
+  width:3px;height:3px;background:currentColor;box-shadow:0 0 4px #f7bd78;
+  animation:festive-spark .72s calc(var(--spark) * -60ms) ease-out infinite;
+}
+.festive-trail i:nth-child(even) {width:2px;height:2px;color:#f8e6ff}
+.festive-gift {
+  position:absolute;left:var(--gift-x);
+  top:calc(var(--flight-height) + var(--gift-y) - 25px);
+  width:15px;opacity:0;filter:drop-shadow(0 1px 3px var(--festive-rim));
+  animation:festive-drop 1.65s var(--gift-delay) ease-in both;
+}
+@keyframes festive-flight {
+  from{transform:translateX(0)}
+  to{transform:translateX(calc(var(--flight-width) + 194px))}
+}
+@keyframes festive-bob {
+  from{transform:translateY(6px) rotate(3deg)}
+  to{transform:translateY(-8px) rotate(-4deg)}
+}
+@keyframes festive-spark {
+  from{opacity:.9;transform:translate(5px,0) scale(1.05)}
+  to{opacity:0;transform:translate(-9px,var(--drift)) scale(.4)}
+}
+@keyframes festive-drop {
+  0%{opacity:0;transform:translate(-2px,-8px) rotate(-12deg) scale(.7)}
+  15%{opacity:.96}
+  57%{opacity:1}
+  100%{opacity:0;transform:translate(21px,72px) rotate(38deg) scale(.8)}
+}
+@media (prefers-reduced-motion:reduce) {.festive-flyby{display:none}}
