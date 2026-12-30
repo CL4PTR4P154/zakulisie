@@ -1,0 +1,51 @@
+/* A compact sibling of the support sheet, with the same glass materials. */
+.app-update-toast {
+  box-sizing:border-box;position:absolute;z-index:21;left:50%;
+  bottom:calc(var(--nav-size) + var(--dock-inset) + 24px);
+  width:min(440px,calc(100% - 32px));min-height:64px;padding:10px 12px;
+  display:grid;grid-template-columns:42px minmax(0,1fr) max-content;gap:10px;align-items:center;
+  border-radius:17px;border:1px solid var(--support-glass-edge);
+  color:var(--text);background:var(--support-glass-fill);
+  box-shadow:0 6px 24px #10092335,inset 0 1px 0 var(--support-glass-rim);
+  -webkit-backdrop-filter:blur(8px) saturate(115%);backdrop-filter:blur(8px) saturate(115%);
+  pointer-events:none;visibility:hidden;
+  transform:translate3d(-50%,calc(100% + var(--nav-size) + var(--dock-inset) + 28px),0);
+}
+.app-update-toast[data-visible=true] {transform:translate3d(-50%,0,0);visibility:visible;pointer-events:auto}
+:root:not([data-motion=off]) .app-update-toast {transition:transform 470ms cubic-bezier(.27,.08,.23,1),visibility 0s linear 470ms}
+:root:not([data-motion=off]) .app-update-toast[data-visible=true] {transition:transform 540ms cubic-bezier(.24,.05,.18,1),visibility 0s}
+.app-update-toast[data-eligible=false],.app-viewport[data-keyboard] .app-update-toast {visibility:hidden!important;pointer-events:none;transition:none!important}
+.app-update-icon {position:relative;display:grid;place-items:center;width:42px;height:42px;border-radius:13px;
+  color:#fff;background:radial-gradient(circle at 8% 8%,#a8defa 0,transparent 52%),radial-gradient(circle at 100% 100%,#6addd1 0,transparent 60%),linear-gradient(145deg,#9bb5ee,#8254d9 45%,#9558ea 70%,#57b9d1);
+  box-shadow:inset 0 1px 2px #fff9,0 5px 13px #8b70e45c;border:1px solid #fff5}
+.app-update-icon svg {width:27px;height:27px;filter:drop-shadow(0 1px 2px #643cbe50)}
+.app-update-icon::after,.settings-menu-row[data-app-update] .settings-tile::after {
+  content:"";position:absolute;right:-3px;top:-3px;width:10px;height:10px;border-radius:50%;
+  background:linear-gradient(145deg,#a258f3,#7025d1);border:1.5px solid var(--surface);box-shadow:0 0 5px #b580ff65;
+}
+.settings-menu-row[data-app-update] .settings-tile {position:relative}
+.settings-menu-row[data-app-update] .settings-menu-label small {color:var(--accent);font-weight:550}
+.app-update-copy {display:grid;gap:2px;min-width:0;line-height:1.22}
+.app-update-copy strong {font-weight:750;font-size:.88rem;overflow-wrap:normal}
+.app-update-copy span {font-size:.77rem;color:var(--muted)}
+.app-update-action {border-radius:999px;min-height:40px;padding:0 13px;font-size:.8rem;font-weight:700;color:white;
+  background:linear-gradient(110deg,#8849e6,#6428cb,#9761ee,#7134d1,#8849e6);background-size:230% 100%;
+  border:1px solid #d5b9ff6b;box-shadow:inset 0 1px 1px #fff4,0 4px 12px #7337cf50;white-space:nowrap}
+.app-update-action:active{filter:brightness(.93)}
+:root:not([data-motion=off]) .app-update-toast[data-visible=true] .app-update-action:not(:disabled) {animation:app-update-colors 4s ease-in-out infinite}
+@keyframes app-update-colors {0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+/* Keep the indicator above all three glass renderers, including their lens. */
+.bottom-nav[data-update-available]::after {
+  content:"";position:absolute;left:calc(83.3333% + 13px);top:13px;width:8px;height:8px;z-index:101;pointer-events:none;
+  border-radius:50%;background:#8337da;border:1px solid var(--surface);box-shadow:0 0 4px #b580ff65;
+}
+@media(max-width:359px) {
+  .app-update-toast {width:calc(100% - 24px);grid-template-columns:36px minmax(0,1fr) max-content;gap:7px;padding:9px 10px}
+  .app-update-icon {width:36px;height:36px;border-radius:11px}
+  .app-update-icon svg {width:24px;height:24px}
+  .app-update-copy strong {font-size:.8rem}
+  .app-update-action {padding:0 10px;font-size:.75rem}
+}
+:root[data-glass=off] .app-update-toast {background:var(--surface);backdrop-filter:none;-webkit-backdrop-filter:none}
+@media(prefers-reduced-transparency:reduce) {.app-update-toast {background:var(--surface);backdrop-filter:none;-webkit-backdrop-filter:none}}
+@media(prefers-reduced-motion:reduce) {.app-update-toast,.app-update-action {transition:none!important;animation:none!important}}

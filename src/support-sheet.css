@@ -1,3 +1,6 @@
+/* Shared glass material for support and app update notices. */
+:root {--support-glass-fill:radial-gradient(ellipse at 50% 4%,#7751b92b,transparent 58%),linear-gradient(165deg,#3b304fb5,#26223bc4);--support-glass-edge:#caadff65;--support-glass-rim:#f4e3ff35}
+:root[data-theme=light] {--support-glass-fill:radial-gradient(ellipse at 50% 8%,#dfc5ff62,transparent 55%),linear-gradient(155deg,#f9f4ffac,#f6f2fdbd);--support-glass-edge:#fffe;--support-glass-rim:#fff}
 /* Voluntary support: isolated from media, settings, and dock layout. */
 .support-trigger {
   position:absolute; top:max(0px,calc(var(--head-inset) - 9px)); right:0;
@@ -26,15 +29,15 @@
   box-sizing:border-box; position:relative; isolation:isolate; display:flex;
   flex-direction:column; align-items:center; text-align:center;
   padding:13px 25px max(17px,env(safe-area-inset-bottom,0px));
-  border-radius:27px 27px 0 0; border:1px solid #caadff65;
+  border-radius:27px 27px 0 0; border:1px solid var(--support-glass-edge);
   border-bottom:0; max-height:min(100dvh,100vh); overflow:auto;
-  background:radial-gradient(ellipse at 50% 4%,#7751b92b,transparent 58%),linear-gradient(165deg,#3b304fb5,#26223bc4);
-  box-shadow:0 -16px 70px #10092345,inset 0 1px 0 #f4e3ff35;
+  background:var(--support-glass-fill);
+  box-shadow:0 -16px 70px #10092345,inset 0 1px 0 var(--support-glass-rim);
 }
 :root[data-theme=light] .support-panel {
-  border-color:#fffe;
-  background:radial-gradient(ellipse at 50% 8%,#dfc5ff62,transparent 55%),linear-gradient(155deg,#f9f4ffac,#f6f2fdbd);
-  box-shadow:0 -12px 48px #30254f30,inset 0 1px 0 #fff;
+  border-color:var(--support-glass-edge);
+  background:var(--support-glass-fill);
+  box-shadow:0 -12px 48px #30254f30,inset 0 1px 0 var(--support-glass-rim);
 }
 .support-drag-header {box-sizing:border-box;align-self:stretch;display:flex;flex-direction:column;align-items:center;margin:-13px -25px 0;padding:13px 25px 0;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
 .support-drag-header .support-close {cursor:pointer}

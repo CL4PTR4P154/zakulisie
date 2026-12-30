@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFile, readdir, writeFile } from 'node:fs/promises';
 
 const dist = new URL('../dist/', import.meta.url);
+const {version} = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
 const template = await readFile(new URL('../public/sw.js', import.meta.url), 'utf8');
 const index = await readFile(new URL('index.html', dist));
 const files = await readdir(new URL('assets/', dist));
@@ -28,5 +29,5 @@ const id = hash.digest('hex').slice(0, 20);
 const shell = `offline-shell-${id}.html`;
 // Each worker loads its matching HTML, even if a CDN still serves an older index.html.
 await writeFile(new URL(shell, dist), index);
-await writeFile(new URL('sw.js', dist), template.replace('const BUILD = null;', `const BUILD = ${JSON.stringify({id, shell, assets})};`));
+await writeFile(new URL('sw.js', dist), template.replace('const BUILD = null;', `const BUILD = ${JSON.stringify({id, shell, assets, version})};`));
 console.log(`Offline shell: ${assets.length} public assets`);

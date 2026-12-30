@@ -2,6 +2,7 @@ import Snowfall from './Snowfall.jsx';
 import FestiveFlyby from './FestiveFlyby.jsx';
 import ThemeSlider from './ThemeSlider.jsx';
 import InstallGuide from './InstallGuide.jsx';
+import AppUpdateToast from './AppUpdateToast.jsx';
 import SupportSheet, { AboutSupportButton, SupportButton } from './SupportSheet.jsx';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -97,7 +98,7 @@ const settingsPages = Object.fromEntries(settingsItems.map(item=>[item.id,item])
 function SettingsMenu({onSelect,updateAvailable}) {
   return <nav className="settings-stack settings-menu" aria-label="Разделы настроек">
     {settingsGroups.map(group=><section className="surface settings-menu-group" key={group[0].id} aria-label={group[0].id==='appearance'?'Параметры':'О веб-версии'}>
-      {group.map(({id,title,description,Icon,tone})=><button type="button" className="settings-menu-row" key={id} onClick={()=>onSelect(id)}>
+      {group.map(({id,title,description,Icon,tone})=><button type="button" className="settings-menu-row" data-app-update={id==='about' && updateAvailable || undefined} key={id} onClick={()=>onSelect(id)}>
         <span className={`settings-tile tone-${tone}`} aria-hidden="true"><Icon /></span>
         <span className="settings-menu-label"><strong>{title}</strong><small>{id==='about' && updateAvailable ? 'Доступно обновление' : description}</small></span>
         <ChevronRight className="menu-chevron" size={19} aria-hidden="true"/>
@@ -159,7 +160,7 @@ function Settings({ page, settings, onSave, onTheme, onAppearance, updateAvailab
       {settings.motion ? <GlassSegmented className="startup-segments" aria-label="Стартовый экран" options={['Камеры','План','Последний']} value={['cameras','plan','last'].indexOf(settings.start)} onChange={index=>onAppearance('start',['cameras','plan','last'][index])} intensity={settings.glass?2:1}/>
         : <div className="native-start" role="group" aria-label="Стартовый экран">{['Камеры','План','Последний'].map((label,index)=><button key={label} aria-pressed={settings.start===['cameras','plan','last'][index]} onClick={()=>onAppearance('start',['cameras','plan','last'][index])}>{label}</button>)}</div>}
     </section>}
-    {page==='about' && <section className="surface"><div className="section-row"><span className="backstage-logo" aria-hidden="true"/><div><h2>Backstage</h2><p>Веб-версия · 1.0.4</p></div></div><p className="body-copy">Независимое некоммерческое приложение для сотрудников театра. Не является официальным программным продуктом театра.</p>
+    {page==='about' && <section className="surface"><div className="section-row"><span className="backstage-logo" aria-hidden="true"/><div><h2>Backstage</h2><p>Веб-версия · 1.0.5</p></div></div><p className="body-copy">Независимое некоммерческое приложение для сотрудников театра. Не является официальным программным продуктом театра.</p>
       <InstallGuide/>
       {updateAvailable && <button className="secondary-button" onClick={activateUpdate}><RefreshCw size={18}/>Обновить веб-приложение</button>}
       <AboutSupportButton onClick={onSupport}/>
@@ -180,6 +181,8 @@ function App() {
   const stagePlan = useStagePlan(settings.plan, online);
   const [error,setError] = useState('');
   const [update,setUpdate] = useState(null);
+  const [activatingUpdate,setActivatingUpdate] = useState(false);
+  const [planNoticeActive,setPlanNoticeActive] = useState(false);
   const registration=useRef(null);
   const heading=useRef(null);
   const scrollArea=useRef(null);
@@ -323,6 +326,14 @@ function App() {
       document.removeEventListener('focusout',schedule);
     };
   },[]);
+  useEffect(()=>{
+    const shell=viewportShell.current;
+    if(!shell || tab!=='plan') {setPlanNoticeActive(false);return;}
+    const sync=()=>setPlanNoticeActive(!!shell.querySelector('.plan-status-toast[data-visible="true"]'));
+    const observer=new MutationObserver(sync);
+    observer.observe(shell,{childList:true,subtree:true,attributes:true,attributeFilter:['data-visible']});
+    sync();return()=>observer.disconnect();
+  },[tab]);
   useEffect(()=>{ window.document.body.classList.toggle('viewer-open',expanded!==null); return()=>window.document.body.classList.remove('viewer-open'); },[expanded]);
   useEffect(()=>{
     const root=window.document.documentElement; root.dataset.theme=settings.theme; root.dataset.motion=settings.motion?'on':'off'; root.dataset.glass=settings.glass?'on':'off';
@@ -345,8 +356,17 @@ function App() {
       reg.update().catch(()=>{});
     };
     navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`, { scope: import.meta.env.BASE_URL, updateViaCache:'none' }).then(reg=>{
-      registration.current=reg; if(reg.waiting) setUpdate(reg.waiting);
-      const watchInstall=()=>{ const worker=reg.installing; worker?.addEventListener('statechange',()=>{if(worker.state==='installed' && navigator.serviceWorker.controller) setUpdate(worker);}); };
+      registration.current=reg;
+      const watchWorker=worker=>{
+        if(!worker) return;
+        const sync=()=>{
+          if(worker.state==='installed' && navigator.serviceWorker.controller) setUpdate(worker);
+          if(['activated','redundant'].includes(worker.state)) setUpdate(current=>current===worker?null:current);
+        };
+        worker.addEventListener('statechange',sync);sync();
+      };
+      watchWorker(reg.waiting);
+      const watchInstall=()=>watchWorker(reg.installing);
       reg.addEventListener('updatefound',watchInstall);
       watchInstall();
       check();
@@ -365,6 +385,13 @@ function App() {
       navigator.serviceWorker.removeEventListener('controllerchange',changed);
     };
   },[]);
+  function activateUpdate() {
+    const worker=registration.current?.waiting ?? update;
+    if(activatingUpdate || !worker || worker.state!=='installed') return;
+    setActivatingUpdate(true);
+    window.dispatchEvent(new Event('novat-accept-update'));
+    try {worker.postMessage('ACTIVATE_UPDATE');} catch {setActivatingUpdate(false);}
+  }
   const activeCamera=selectedCamera ?? (!settings.camera1 && settings.camera2 ? 1 : 0);
   const cameraIds=settings.dataSaver ? [activeCamera] : [0,1];
   const legacyDock=settings.motion
@@ -396,11 +423,12 @@ function App() {
         <aside className="quiet-note" inert={expanded!==null || undefined}><ShieldCheck size={18}/><p>Только ваши рабочие ссылки.<br/>Добавляются в настройках этого устройства.</p></aside>
       </>}
       {tab==='plan' && <article className="surface camera-card document-card" data-glass-skip=""><React.Suspense fallback={<p className="pdf-message" role="status">Открываем просмотрщик PDF…</p>}><PdfPlan key={settings.plan} source={settings.plan} plan={stagePlan} toastHost={viewportShell} expanded={expanded===2} onExpand={expand} onClose={closeViewer} onSettings={openSettings}/></React.Suspense></article>}
-      {tab==='settings' && (settingsPage ? <Settings key={settingsPage} page={settingsPage} settings={settings} onSave={persist} onTheme={value=>appearance('theme',value)} onAppearance={appearance} onSupport={()=>setSupportOpen(true)} updateAvailable={!!update} activateUpdate={()=>{window.dispatchEvent(new Event('novat-accept-update'));update?.postMessage('ACTIVATE_UPDATE');}}/> : <SettingsMenu onSelect={selectSettingsPage} updateAvailable={!!update}/>)}
+      {tab==='settings' && (settingsPage ? <Settings key={settingsPage} page={settingsPage} settings={settings} onSave={persist} onTheme={value=>appearance('theme',value)} onAppearance={appearance} onSupport={()=>setSupportOpen(true)} updateAvailable={!!update} activateUpdate={activateUpdate}/> : <SettingsMenu onSelect={selectSettingsPage} updateAvailable={!!update}/>)}
     </main>
     </div>
     </div>
-    <div className="bottom-nav" inert={expanded!==null || undefined}>
+    <AppUpdateToast worker={update} eligible={expanded===null && !supportOpen && (tab!=='plan' || !planNoticeActive) && !(tab==='settings' && settingsPage==='links')} onActivate={activateUpdate} activating={activatingUpdate}/>
+    <div className="bottom-nav" data-update-available={!!update || undefined} inert={expanded!==null || undefined}>
       {referenceGlass
         ? <OpticsBoundary fallback={legacyDock}><ReferenceTabs items={navItems} active={destIndex} onSelect={selectTab}/></OpticsBoundary>
         : legacyDock}

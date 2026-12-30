@@ -14,6 +14,7 @@ self.addEventListener('install', event => {
 });
 self.addEventListener('message', event => {
   if (event.data === 'ACTIVATE_UPDATE') self.skipWaiting();
+  else if (event.data === 'GET_UPDATE_VERSION') event.ports?.[0]?.postMessage({version:BUILD.version, id:BUILD.id});
 });
 self.addEventListener('activate', event => {
   event.waitUntil(caches.keys().then(keys => Promise.all(keys

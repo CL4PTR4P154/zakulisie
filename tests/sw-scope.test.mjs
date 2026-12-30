@@ -4,14 +4,14 @@ import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 
 const template = await readFile(new URL('../public/sw.js', import.meta.url), 'utf8');
-const build = { id: 'test-build', shell: 'offline-shell-test.html',
+const build = { id: 'test-build', version: '1.2.3', shell: 'offline-shell-test.html',
   assets: ['assets/index-test.js', 'assets/index-test.css', 'assets/PdfPlan-test.js', 'assets/pdf.worker-test.mjs'] };
 const origin = 'https://example.github.io';
 
 for (const base of ['/', '/zakulisie/']) {
   test(`fresh offline launch serves only its precached build (${base})`, async () => {
     const listeners = {}, cached = new Map(), network = [];
-    let claimed = false;
+    let claimed = false, activated = false;
     const cache = {
       addAll: async requests => {
         for (const request of requests) {
@@ -27,6 +27,7 @@ for (const base of ['/', '/zakulisie/']) {
         registration: { scope: origin + base },
         addEventListener: (event, fn) => { listeners[event] = fn; },
         clients: { claim: async () => { claimed = true; } },
+        skipWaiting: () => { activated = true; },
       },
       caches: { open: async () => cache, keys: async () => [] },
       fetch: async request => { network.push(request.url); throw new Error('Offline'); },
@@ -41,6 +42,13 @@ for (const base of ['/', '/zakulisie/']) {
       return response;
     }
     await lifecycle('install');
+    let updateDetails;
+    listeners.message({data:'GET_UPDATE_VERSION',ports:[{postMessage:data=>{updateDetails=data;}}]});
+    assert.equal(updateDetails.version,build.version);
+    assert.equal(updateDetails.id,build.id);
+    assert.equal(activated,false);
+    listeners.message({data:'ACTIVATE_UPDATE'});
+    assert.equal(activated,true);
     await lifecycle('activate');
     assert.equal(claimed, true);
     assert.deepEqual([...cached.keys()], [build.shell, ...build.assets].map(path => origin + base + path));
