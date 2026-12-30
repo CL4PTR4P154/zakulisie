@@ -1,6 +1,7 @@
 import Snowfall from './Snowfall.jsx';
 import FestiveFlyby from './FestiveFlyby.jsx';
 import ThemeSlider from './ThemeSlider.jsx';
+import SupportSheet, { SupportButton } from './SupportSheet.jsx';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { GlassNav, GlassSwitch, GlassSegmented, setGlassQuality } from '@zakisheriff/liquid-glass';
@@ -104,13 +105,14 @@ function SettingsMenu({onSelect,updateAvailable}) {
   </nav>;
 }
 
-function AppHeader({tab,page,onBack,heading,expanded}) {
+function AppHeader({tab,page,onBack,heading,expanded,onSupport}) {
   const section=settingsPages[page];
   const title=section?.title ?? titles[tabs.indexOf(tab)];
   const Icon=section?.Icon ?? [Video,Grid2X2,SettingsIcon][tabs.indexOf(tab)];
   const subtitle=section?.description ?? { cameras:'Прямые трансляции', plan:'Актуальный документ', settings:'Параметры приложения' }[tab];
   return <header className={`app-header ${section?'app-header--detail':''} ${tab==='settings'?'app-header--settings':'app-header--media'}`} inert={expanded || undefined}>
     {section && <IconButton label="К списку настроек" onClick={onBack}><ArrowLeft /></IconButton>}
+    {tab==='cameras' && <SupportButton onClick={onSupport}/>}
     <span className="hero-symbol" aria-hidden="true"><Icon /></span>
     <h1 className={!section ? 'section-title' : undefined} ref={heading} tabIndex={-1}>{title}</h1>
     <p className="page-subtitle">{subtitle}</p>
@@ -156,7 +158,7 @@ function Settings({ page, settings, onSave, onTheme, onAppearance, updateAvailab
       {settings.motion ? <GlassSegmented className="startup-segments" aria-label="Стартовый экран" options={['Камеры','План','Последний']} value={['cameras','plan','last'].indexOf(settings.start)} onChange={index=>onAppearance('start',['cameras','plan','last'][index])} intensity={settings.glass?2:1}/>
         : <div className="native-start" role="group" aria-label="Стартовый экран">{['Камеры','План','Последний'].map((label,index)=><button key={label} aria-pressed={settings.start===['cameras','plan','last'][index]} onClick={()=>onAppearance('start',['cameras','plan','last'][index])}>{label}</button>)}</div>}
     </section>}
-    {page==='about' && <section className="surface"><div className="section-row"><span className="backstage-logo" aria-hidden="true"/><div><h2>Backstage</h2><p>Веб-версия · 0.4.5</p></div></div><p className="body-copy">Независимое некоммерческое приложение для сотрудников театра. Не является официальным программным продуктом театра.</p>
+    {page==='about' && <section className="surface"><div className="section-row"><span className="backstage-logo" aria-hidden="true"/><div><h2>Backstage</h2><p>Веб-версия · 0.4.6</p></div></div><p className="body-copy">Независимое некоммерческое приложение для сотрудников театра. Не является официальным программным продуктом театра.</p>
       <p className="field-help">Чтобы добавить на главный экран iPhone: в Safari откройте меню «Поделиться», затем «На экран “Домой”».</p>
       {updateAvailable && <button className="secondary-button" onClick={activateUpdate}><RefreshCw size={18}/>Обновить веб-приложение</button>}
     </section>}
@@ -169,6 +171,7 @@ function App() {
   const [tab,setTab] = useState(()=>initialTab(loadSettings(storage),storage));
   const [expanded,setExpanded] = useState(null);
   const [selectedCamera,setSelectedCamera] = useState(null);
+  const [supportOpen,setSupportOpen] = useState(false);
   const [settingsPage,setSettingsPage] = useState(null);
   const [themeSweep,setThemeSweep] = useState(0);
   const [online,setOnline] = useState(navigator.onLine);
@@ -372,7 +375,7 @@ function App() {
     {themeSweep > 0 && <div className="theme-sweep" aria-hidden="true" key={themeSweep}/>}
     <div className="app-scroll" ref={scrollArea}>
     <div className="app-shell" key={route} ref={routeShell} data-route-enter={settings.motion ? presented.stage??undefined : undefined}>
-    <AppHeader tab={tab} page={tab==='settings'?settingsPage:null} onBack={backToSettings} heading={heading} expanded={expanded!==null}/>
+    <AppHeader tab={tab} page={tab==='settings'?settingsPage:null} onBack={backToSettings} heading={heading} expanded={expanded!==null} onSupport={()=>setSupportOpen(true)}/>
     <main id="content">
       {!online && <div className="info-banner" role="status"><WifiOff size={20}/><span>{tab==='plan' ? 'Без интернета. Если копия плана сохранена, она доступна.' : tab==='cameras' ? 'Без интернета. Камеры загрузятся, когда сеть вернётся.' : 'Без интернета.'}</span></div>}
       {error && <div className="info-banner" role="alert">{error}</div>}
@@ -401,6 +404,7 @@ function App() {
         : legacyDock}
     </div>
     </div>
+    <SupportSheet open={supportOpen} onClose={()=>setSupportOpen(false)} online={online} motion={settings.motion}/>
   </>;
 }
 
