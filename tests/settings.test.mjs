@@ -38,15 +38,18 @@ test('data saver is opt-in and persists without changing saved camera links',()=
   assert.equal(loadSettings(storage).camera2,original.camera2);
 });
 
-test('seasonal snow is opt-in and does not change other saved settings', () => {
+test('seasonal snow defaults on and preserves explicit opt-out and saved settings', () => {
   const bag = new Map();
   const storage = { getItem:key=>bag.get(key), setItem:(key,value)=>bag.set(key,value) };
-  assert.equal(loadSettings(storage).snow, false);
+  assert.equal(loadSettings(storage).snow, true);
+  assert.equal(normalizeSettings({theme:'light'}).snow,true);
   assert.equal(saveSettings(storage,{ snow:true, theme:'light', camera1:'https://example.test/stream' }).snow,true);
   const saved=loadSettings(storage);
   assert.equal(saved.snow,true);
   assert.equal(saved.theme,'light');
   assert.equal(saved.camera1,'https://example.test/stream');
   assert.equal(saveSettings(storage,{...saved,snow:false}).snow,false);
-  assert.equal(saveSettings(storage,{...saved,snow:'true'}).snow,false);
+  assert.equal(loadSettings(storage).snow,false);
+  assert.equal(loadSettings(storage).camera1,saved.camera1);
+  assert.equal(normalizeSettings({...saved,snow:'false'}).snow,true);
 });
