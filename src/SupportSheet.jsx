@@ -30,6 +30,8 @@ export default function SupportSheet({ open, onClose, online, motion }) {
     const node=dialog.current;
     if(open && !node.open) {
       opener.current=document.activeElement;
+      node.style.removeProperty('--support-dismiss-transform');
+      node.style.removeProperty('--support-dismiss-dim');
       node.showModal();
       title.current?.focus({preventScroll:true});
     }
@@ -48,6 +50,12 @@ export default function SupportSheet({ open, onClose, online, motion }) {
   function dismiss() {
     if(closing) return;
     if(!motion || matchMedia('(prefers-reduced-motion: reduce)').matches) { finish(); return; }
+    // A quick dismissal continues from the currently visible position.
+    const node=dialog.current;
+    if(node) {
+      node.style.setProperty('--support-dismiss-transform',getComputedStyle(node).transform);
+      node.style.setProperty('--support-dismiss-dim',getComputedStyle(node,'::backdrop').opacity || '1');
+    }
     setClosing(true);
     closeTimer.current=setTimeout(finish,230);
   }

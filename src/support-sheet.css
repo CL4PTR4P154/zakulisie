@@ -54,15 +54,15 @@
 @media (min-width:600px) {.support-dialog {bottom:16px;border-radius:27px}.support-panel {border-radius:27px;border-bottom:1px solid var(--line)}}
 @media (orientation:landscape) and (max-height:500px) {.support-symbol{width:48px;height:48px;margin-bottom:7px}.support-symbol svg{width:26px;height:26px}.support-panel {padding-top:8px;padding-bottom:8px}.support-pay{margin-top:9px}.support-grabber{margin-bottom:7px}}
 @media(prefers-reduced-motion:no-preference) {
-  :root:not([data-motion=off]) .support-dialog[open] {animation:support-in 340ms cubic-bezier(.18,.85,.25,1) both}
-  :root:not([data-motion=off]) .support-dialog[open]::backdrop {animation:support-dim-in 260ms ease both}
+  :root:not([data-motion=off]) .support-dialog[open] {animation:support-in 560ms cubic-bezier(.26,.04,.18,1) both}
+  :root:not([data-motion=off]) .support-dialog[open]::backdrop {animation:support-dim-in 460ms ease-in-out both}
   :root:not([data-motion=off]) .support-dialog[data-closing=true] {animation:support-out 230ms cubic-bezier(.4,0,.7,1) both}
   :root:not([data-motion=off]) .support-dialog[data-closing=true]::backdrop {animation:support-dim-out 230ms ease both}
 }
-@keyframes support-in {from {transform:translateY(100%);opacity:.5}to{transform:translateY(0);opacity:1}}
-@keyframes support-out {from {transform:translateY(0);opacity:1}to{transform:translateY(100%);opacity:0}}
+@keyframes support-in {from {transform:translate3d(0,100%,0)}to{transform:translate3d(0,0,0)}}
+@keyframes support-out {from {transform:var(--support-dismiss-transform,translate3d(0,0,0));opacity:1}to{transform:translate3d(0,100%,0);opacity:0}}
 @keyframes support-dim-in {from{opacity:0}to{opacity:1}}
-@keyframes support-dim-out {from{opacity:1}to{opacity:0}}
+@keyframes support-dim-out {from{opacity:var(--support-dismiss-dim,1)}to{opacity:0}}
 
 /* The About card uses a prominent, but optional, full-width support action. */
 .about-support {margin-top:26px;text-align:center}
