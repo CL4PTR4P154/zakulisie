@@ -36,9 +36,11 @@
   background:radial-gradient(ellipse at 50% 8%,#dfc5ff62,transparent 55%),linear-gradient(155deg,#f9f4ffac,#f6f2fdbd);
   box-shadow:0 -12px 48px #30254f30,inset 0 1px 0 #fff;
 }
+.support-drag-header {box-sizing:border-box;align-self:stretch;display:flex;flex-direction:column;align-items:center;margin:-13px -25px 0;padding:13px 25px 0;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+.support-drag-header .support-close {cursor:pointer}
 .support-grabber {position:relative;width:110px;height:30px;flex-shrink:0;margin-top:-13px;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
 .support-grabber::before {content:"";position:absolute;top:13px;left:50%;width:35px;height:4px;border-radius:4px;background:var(--muted);opacity:.5;transform:translateX(-50%);pointer-events:none}
-.support-dialog[data-gesture=drag] .support-grabber {cursor:grabbing}
+.support-dialog[data-gesture=drag] .support-drag-header,.support-dialog[data-gesture=drag] .support-grabber {cursor:grabbing}
 .support-close {display:grid;place-items:center;position:absolute;top:11px;right:13px;width:44px;height:44px;border-radius:50%;background:#cbbaff21;border:1px solid var(--line);color:var(--text)}
 .support-symbol {display:grid;place-items:center;flex-shrink:0;width:66px;height:66px;border-radius:50%;color:var(--accent);background:radial-gradient(circle at 30% 15%,#ad73ff6b,#a063f124);box-shadow:inset 0 1px 2px #ffffff42,0 5px 25px #a368f91e;border:1px solid #d5b5ff56;margin-bottom:13px}
 .support-symbol svg {stroke-width:1.75}
@@ -54,7 +56,7 @@
 :root[data-glass=off] .support-trigger,:root[data-glass=off] .support-panel {backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--surface);color:var(--text)}
 @media(prefers-reduced-transparency:reduce) {.support-dialog {backdrop-filter:none;-webkit-backdrop-filter:none}.support-trigger,.support-panel {backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--surface);color:var(--text)}}
 @media (min-width:600px) {.support-dialog {bottom:16px;border-radius:27px}.support-panel {border-radius:27px;border-bottom:1px solid var(--line)}}
-@media (orientation:landscape) and (max-height:500px) {.support-symbol{width:48px;height:48px;margin-bottom:7px}.support-symbol svg{width:26px;height:26px}.support-panel {padding-top:8px;padding-bottom:8px}.support-pay{margin-top:9px}.support-grabber{height:19px;margin-top:-8px}.support-grabber::before{top:8px}}
+@media (orientation:landscape) and (max-height:500px) {.support-symbol{width:48px;height:48px;margin-bottom:7px}.support-symbol svg{width:26px;height:26px}.support-panel {padding-top:8px;padding-bottom:8px}.support-drag-header{margin-top:-8px;padding-top:8px}.support-pay{margin-top:9px}.support-grabber{height:19px;margin-top:-8px}.support-grabber::before{top:8px}}
 @media(prefers-reduced-motion:no-preference) {
   :root:not([data-motion=off]) .support-dialog[open] {animation:support-in 560ms cubic-bezier(.26,.04,.18,1) both}
   :root:not([data-motion=off]) .support-dialog[open]::backdrop {animation:support-dim-in 460ms ease-in-out both}

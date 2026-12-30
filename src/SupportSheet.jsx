@@ -84,6 +84,8 @@ export default function SupportSheet({ open, onClose, online, motion }) {
   }
   function captureGrabber(e) {
     if(closing || closeTimer.current!==null || !e.isPrimary || e.button!==0) return;
+    // Leave the close button and other controls tappable.
+    if(e.target.closest('button,a,input,select,textarea')) return;
     const node=dialog.current;
     if(!node?.open || gesture.current) return;
     clearTimeout(settleTimer.current);
@@ -153,10 +155,12 @@ export default function SupportSheet({ open, onClose, online, motion }) {
     onCancel={e=>{e.preventDefault();dismiss();}}
     onClick={e=>{if(e.target===e.currentTarget)dismiss();}}>
     <div className="support-panel">
-      <div className="support-grabber" aria-hidden="true" onPointerDown={captureGrabber} onPointerMove={moveGrabber} onPointerUp={releaseGrabber} onPointerCancel={e=>releaseGrabber(e,true)} onLostPointerCapture={e=>releaseGrabber(e,true)}/>
+      <div className="support-drag-header" onPointerDown={captureGrabber} onPointerMove={moveGrabber} onPointerUp={releaseGrabber} onPointerCancel={e=>releaseGrabber(e,true)} onLostPointerCapture={e=>releaseGrabber(e,true)}>
+      <div className="support-grabber" aria-hidden="true"/>
       <button type="button" className="support-close" aria-label="Закрыть окно поддержки" onClick={dismiss}><X size={21}/></button>
       <span className="support-symbol" aria-hidden="true"><Coffee size={34}/></span>
       <h2 id="support-title" ref={title} tabIndex={-1}>Поддержать разработку</h2>
+      </div>
       <div id="support-description">
         <p>Backstage остаётся бесплатным для всех.</p>
         <p>Если приложение помогает вам в работе, вы можете по желанию поддержать его развитие.</p>
