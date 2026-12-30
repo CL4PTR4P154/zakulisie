@@ -1,6 +1,6 @@
 /* Voluntary support: isolated from media, settings, and dock layout. */
 .support-trigger {
-  position:absolute; top:calc(var(--head-inset) + 7px); right:0;
+  position:absolute; top:max(0px,calc(var(--head-inset) - 9px)); right:0;
   display:inline-flex; align-items:center; justify-content:center; gap:5px;
   min-height:44px; padding:0 10px; white-space:nowrap; border-radius:999px;
   color:#e4d4ff; font-size:clamp(.72rem,3.35vw,.85rem); font-weight:650;
@@ -17,7 +17,8 @@
 .support-dialog {
   box-sizing:border-box; position:fixed; inset:auto 0 0; margin:0 auto;
   width:100%; max-width:480px; max-height:100%; padding:0;
-  border:none; background:transparent; color:var(--text); overflow:visible;
+  border:none; background:transparent; color:var(--text); overflow:hidden; border-radius:27px 27px 0 0;
+  -webkit-backdrop-filter:blur(8px) saturate(115%);backdrop-filter:blur(8px) saturate(115%);
 }
 .support-dialog::backdrop {background:#140b304f}
 :root[data-theme=dark] .support-dialog::backdrop {background:#07051191}
@@ -27,13 +28,12 @@
   padding:13px 25px max(17px,env(safe-area-inset-bottom,0px));
   border-radius:27px 27px 0 0; border:1px solid #caadff65;
   border-bottom:0; max-height:min(100dvh,100vh); overflow:auto;
-  background:radial-gradient(ellipse at 50% 4%,#7751b940,transparent 58%),linear-gradient(165deg,#3b304fef,#26223bed);
+  background:radial-gradient(ellipse at 50% 4%,#7751b92b,transparent 58%),linear-gradient(165deg,#3b304fb5,#26223bc4);
   box-shadow:0 -16px 70px #10092345,inset 0 1px 0 #f4e3ff35;
-  -webkit-backdrop-filter:blur(28px) saturate(145%);backdrop-filter:blur(28px) saturate(145%);
 }
 :root[data-theme=light] .support-panel {
   border-color:#fffe;
-  background:radial-gradient(ellipse at 50% 8%,#dfc5ffb0,transparent 55%),linear-gradient(155deg,#f9f4ffef,#f6f2fdf5);
+  background:radial-gradient(ellipse at 50% 8%,#dfc5ff62,transparent 55%),linear-gradient(155deg,#f9f4ffac,#f6f2fdbd);
   box-shadow:0 -12px 48px #30254f30,inset 0 1px 0 #fff;
 }
 .support-grabber {width:35px;height:4px;flex-shrink:0;border-radius:4px;background:var(--muted);opacity:.5;margin-bottom:13px}
@@ -41,20 +41,22 @@
 .support-symbol {display:grid;place-items:center;flex-shrink:0;width:66px;height:66px;border-radius:50%;color:var(--accent);background:radial-gradient(circle at 30% 15%,#ad73ff6b,#a063f124);box-shadow:inset 0 1px 2px #ffffff42,0 5px 25px #a368f91e;border:1px solid #d5b5ff56;margin-bottom:13px}
 .support-symbol svg {stroke-width:1.75}
 .support-panel h2 {font-size:clamp(1.15rem,5.25vw,1.43rem);line-height:1.2;font-weight:750;letter-spacing:-.025em;margin-bottom:9px}
+#support-title:focus {outline:none}
 #support-description {font-size:.92rem;line-height:1.42;max-width:380px;color:var(--muted)}
 #support-description p:first-child {color:var(--text);font-weight:550;margin-bottom:7px}
 .support-pay {box-sizing:border-box;width:100%;display:flex;align-items:center;justify-content:center;gap:8px;min-height:50px;border-radius:16px;margin-top:18px;padding:10px 12px;font-size:1rem;font-weight:700;color:white;background:linear-gradient(135deg,#924af0,#6123d5);box-shadow:0 6px 15px #6228c836,inset 0 1px 0 #fff3}
 .support-pay:active {filter:brightness(.92)}
 .support-later {min-height:44px;padding:6px 16px;margin-top:4px;color:var(--muted);background:transparent;font-size:.96rem}
 .support-offline {font-size:.8rem;margin-top:6px;color:var(--muted)}
+:root[data-glass=off] .support-dialog {backdrop-filter:none;-webkit-backdrop-filter:none}
 :root[data-glass=off] .support-trigger,:root[data-glass=off] .support-panel {backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--surface);color:var(--text)}
-@media(prefers-reduced-transparency:reduce) {.support-trigger,.support-panel {backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--surface);color:var(--text)}}
-@media (min-width:600px) {.support-dialog {bottom:16px}.support-panel {border-radius:27px;border-bottom:1px solid var(--line)}}
+@media(prefers-reduced-transparency:reduce) {.support-dialog {backdrop-filter:none;-webkit-backdrop-filter:none}.support-trigger,.support-panel {backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--surface);color:var(--text)}}
+@media (min-width:600px) {.support-dialog {bottom:16px;border-radius:27px}.support-panel {border-radius:27px;border-bottom:1px solid var(--line)}}
 @media (orientation:landscape) and (max-height:500px) {.support-symbol{width:48px;height:48px;margin-bottom:7px}.support-symbol svg{width:26px;height:26px}.support-panel {padding-top:8px;padding-bottom:8px}.support-pay{margin-top:9px}.support-grabber{margin-bottom:7px}}
 @media(prefers-reduced-motion:no-preference) {
-  :root:not([data-motion=off]) .support-dialog[open] .support-panel {animation:support-in 340ms cubic-bezier(.18,.85,.25,1) both}
+  :root:not([data-motion=off]) .support-dialog[open] {animation:support-in 340ms cubic-bezier(.18,.85,.25,1) both}
   :root:not([data-motion=off]) .support-dialog[open]::backdrop {animation:support-dim-in 260ms ease both}
-  :root:not([data-motion=off]) .support-dialog[data-closing=true] .support-panel {animation:support-out 230ms cubic-bezier(.4,0,.7,1) both}
+  :root:not([data-motion=off]) .support-dialog[data-closing=true] {animation:support-out 230ms cubic-bezier(.4,0,.7,1) both}
   :root:not([data-motion=off]) .support-dialog[data-closing=true]::backdrop {animation:support-dim-out 230ms ease both}
 }
 @keyframes support-in {from {transform:translateY(100%);opacity:.5}to{transform:translateY(0);opacity:1}}
