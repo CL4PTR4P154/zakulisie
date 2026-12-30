@@ -157,7 +157,7 @@ export default function SupportSheet({ open, onClose, online, motion }) {
     <div className="support-panel">
       <div className="support-drag-header" onPointerDown={captureGrabber} onPointerMove={moveGrabber} onPointerUp={releaseGrabber} onPointerCancel={e=>releaseGrabber(e,true)} onLostPointerCapture={e=>releaseGrabber(e,true)}>
       <div className="support-grabber" aria-hidden="true"/>
-      <button type="button" className="support-close" aria-label="Закрыть окно поддержки" onClick={dismiss}><X size={21}/></button>
+      <button type="button" className="support-close" aria-label="Закрыть окно поддержки" onClick={()=>dismiss(560)}><X size={21}/></button>
       <span className="support-symbol" aria-hidden="true"><Coffee size={34}/></span>
       <h2 id="support-title" ref={title} tabIndex={-1}>Поддержать разработку</h2>
       </div>
