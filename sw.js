@@ -1,6 +1,6 @@
 // The production build injects an immutable list of public application files.
 // Never cache camera streams, user documents, URLs with tokens, or reports.
-const BUILD = {"id":"74c9d4f00c84613ef3c0","shell":"offline-shell-74c9d4f00c84613ef3c0.html","assets":["assets/PdfPlan-B6J8w6FS.js","assets/backstage-icon-180.png","assets/backstage-icon-192.png","assets/backstage-icon-32.png","assets/backstage-icon-512.png","assets/backstage-logo-mask.png","assets/backstage-section.ttf","assets/index-ClSKv-su.css","assets/index-DUTjWTov.js","assets/manrope.ttf","assets/pdf.worker.min-wgc6bjNh.mjs","assets/waves-dark.webp","assets/waves-light.webp","manifest.webmanifest","theme.js"]}; // injected by scripts/build-sw.mjs
+const BUILD = {"id":"16ed8e05794a75c616d8","shell":"offline-shell-16ed8e05794a75c616d8.html","assets":["assets/PdfPlan-hQza_G0p.js","assets/backstage-icon-180.png","assets/backstage-icon-192.png","assets/backstage-icon-32.png","assets/backstage-icon-512.png","assets/backstage-logo-mask.png","assets/backstage-section.ttf","assets/index-C4IY2K0w.js","assets/index-ClSKv-su.css","assets/manrope.ttf","assets/pdf.worker.min-wgc6bjNh.mjs","assets/waves-dark.webp","assets/waves-light.webp","manifest.webmanifest","theme.js"]}; // injected by scripts/build-sw.mjs
 const SCOPE = new URL(self.registration.scope);
 const BASE = SCOPE.pathname;
 const CACHE_PREFIX = `zakulisie-${BASE}-shell-`;
