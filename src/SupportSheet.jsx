@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Coffee, X } from 'lucide-react';
+import { Coffee, Heart, X } from 'lucide-react';
 import './support-sheet.css';
 
 const supportUrl = 'https://pay.cloudtips.ru/p/d34f71b7';
@@ -8,6 +8,15 @@ export function SupportButton({ onClick }) {
   return <button type="button" className="support-trigger" aria-haspopup="dialog" aria-controls="support-sheet" onClick={onClick}>
     <Coffee size={18} aria-hidden="true"/><span>Поддержать</span>
   </button>;
+}
+
+export function AboutSupportButton({ onClick }) {
+  return <div className="about-support">
+    <button type="button" className="about-support-button" aria-haspopup="dialog" aria-controls="support-sheet" onClick={onClick}>
+      <Heart size={21} aria-hidden="true"/><span>Поддержать проект</span><Heart className="about-support-heart" size={14} fill="currentColor" aria-hidden="true"/>
+    </button>
+    <p>Независимая разработка держится на вашей поддержке</p>
+  </div>;
 }
 
 export default function SupportSheet({ open, onClose, online, motion }) {
