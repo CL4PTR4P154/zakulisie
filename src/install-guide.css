@@ -1,0 +1,76 @@
+/* Illustrated installation guide; the miniature controls are noninteractive. */
+.install-guide {
+  --guide-tile:#eeebf7;
+  --guide-mini:#faf9fd;
+  --guide-mini-ink:#211b2e;
+  --guide-ghost:#cdc8dc;
+  --guide-blue:#0867db;
+  --guide-accent-bg:#ece4fa;
+  --guide-badge:#e5d7fa;
+  margin-top:17px;
+  min-width:0;
+}
+:root[data-theme=dark] .install-guide {
+  --guide-tile:#3c344f;
+  --guide-mini:#51485e;
+  --guide-mini-ink:#faf7ff;
+  --guide-ghost:#797086;
+  --guide-blue:#a5c9ff;
+  --guide-accent-bg:#55416c;
+  --guide-badge:#624782;
+}
+.install-guide h3 {
+  display:flex;align-items:center;gap:10px;margin:0 0 7px;
+  border-radius:12px;padding:10px 12px;color:var(--text);background:var(--guide-accent-bg);
+  font-size:clamp(1rem,4.4vw,1.12rem);line-height:1.25;font-weight:730;
+}
+.install-guide h3 svg {color:var(--accent);stroke-width:1.7}
+.install-steps {margin:0;padding:0;list-style:none}
+.install-step {
+  display:grid;grid-template-columns:minmax(76px,.35fr) minmax(0,.65fr);
+  align-items:center;gap:11px;padding:11px 0;
+}
+.install-step+.install-step {border-top:1px solid var(--line)}
+.install-step-content {display:grid;grid-template-columns:21px minmax(0,1fr);align-items:start;gap:7px;min-width:0}
+.install-step-number {width:21px;height:21px;border-radius:8px;display:grid;place-items:center;background:var(--guide-badge);color:var(--accent);font-size:.78rem;line-height:1;font-weight:750}
+.install-step-text {min-width:0}
+.install-step-text strong {display:block;font-size:.92rem;font-weight:700;line-height:1.32;overflow-wrap:break-word}
+.install-step-text p {margin:3px 0 0;color:var(--muted);font-size:.81rem;line-height:1.4;overflow-wrap:break-word}
+.install-art {
+  pointer-events:none;user-select:none;-webkit-user-select:none;position:relative;
+  border-radius:13px;background:var(--guide-tile);color:var(--guide-mini-ink);
+  height:68px;display:flex;flex-direction:column;justify-content:center;padding:5px;min-width:0;overflow:hidden;
+}
+.install-safari-bar {display:flex;align-items:center;justify-content:space-between;background:var(--guide-mini);border-radius:8px;padding:5px 7px;font-size:8px;height:23px}
+.install-share-symbol {display:grid;place-items:center;align-self:center;width:34px;height:34px;border-radius:10px;background:var(--guide-mini);color:var(--accent);box-shadow:0 3px 6px #30214f25;margin-top:-1px}
+.install-share-symbol svg {stroke-width:1.8}
+.install-placeholder {height:13px;display:flex;align-items:center;gap:5px;margin:1px 5px}
+.install-placeholder i {width:12px;height:12px;border-radius:4px;background:var(--guide-ghost)}
+.install-placeholder span {height:4px;border-radius:3px;width:35px;background:var(--guide-ghost)}
+.install-home-row {display:flex;align-items:center;gap:4px;padding:5px 4px;background:var(--guide-mini);border-radius:9px;min-height:31px;box-shadow:0 3px 8px #2c204416}
+.install-home-row span {font-size:8px;line-height:1.12;font-weight:650;flex:1}
+.install-home-row>svg:first-child {stroke-width:1.7}
+.install-home-row>svg:last-child {color:var(--muted)}
+.install-confirm-window {background:var(--guide-mini);border-radius:9px;overflow:hidden;padding:5px 3px}
+.install-confirm-actions {display:flex;align-items:center;justify-content:space-between;gap:1px;color:var(--guide-blue);font-size:7.7px;line-height:1;white-space:nowrap;margin:1px 1px 7px}
+.install-confirm-row {display:flex;align-items:center;gap:2px;justify-content:space-between;padding:5px 2px;background:var(--guide-tile);border-radius:6px}
+.install-confirm-row>span:first-child {font-size:7px;line-height:1.14;font-weight:600;white-space:nowrap}
+.install-mini-switch {height:14px;width:22px;border-radius:99px;background:#39b85b;display:flex;justify-content:flex-end;align-items:center;padding:1px;flex-shrink:0}
+.install-mini-switch::before {content:"";height:12px;width:12px;border-radius:50%;background:#fff;box-shadow:0 1px 2px #0002}
+@media(min-width:450px) {
+  .install-step {grid-template-columns:115px minmax(0,1fr);gap:14px}
+}
+@media(max-width:359px) {
+  .install-step {grid-template-columns:minmax(74px,.34fr) minmax(0,.66fr);gap:7px}
+  .install-step-content {grid-template-columns:18px minmax(0,1fr);gap:5px}
+  .install-step-number {width:18px;height:18px;font-size:.7rem}
+  .install-step-text strong {font-size:.86rem}
+  .install-step-text p {font-size:.77rem}
+  .install-art {padding:4px}
+  .install-confirm-actions {font-size:6.7px}
+  .install-confirm-row>span:first-child {font-size:6px}
+  .install-mini-switch {width:19px;height:12px}
+  .install-mini-switch::before {width:10px;height:10px}
+  .install-home-row>svg:first-child {width:15px;height:15px}
+  .install-home-row>svg:last-child {display:none}
+}

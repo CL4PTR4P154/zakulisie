@@ -13,7 +13,7 @@ export function SupportButton({ onClick }) {
 export function AboutSupportButton({ onClick }) {
   return <div className="about-support">
     <button type="button" className="about-support-button" aria-haspopup="dialog" aria-controls="support-sheet" onClick={onClick}>
-      <Heart size={21} aria-hidden="true"/><span>Поддержать проект</span><Heart className="about-support-heart" size={14} fill="currentColor" aria-hidden="true"/>
+      <Heart size={21} aria-hidden="true"/><span>Поддержать проект</span>
     </button>
     <p>Независимая разработка держится на вашей поддержке</p>
   </div>;
