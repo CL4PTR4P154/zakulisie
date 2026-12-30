@@ -112,7 +112,7 @@ function AppHeader({tab,page,onBack,heading,expanded,onSupport}) {
   const subtitle=section?.description ?? { cameras:'Прямые трансляции', plan:'Актуальный документ', settings:'Параметры приложения' }[tab];
   return <header className={`app-header ${section?'app-header--detail':''} ${tab==='settings'?'app-header--settings':'app-header--media'}`} inert={expanded || undefined}>
     {section && <IconButton label="К списку настроек" onClick={onBack}><ArrowLeft /></IconButton>}
-    {tab==='cameras' && <SupportButton onClick={onSupport}/>}
+    {(tab==='cameras' || tab==='plan') && <SupportButton onClick={onSupport}/>}
     <span className="hero-symbol" aria-hidden="true"><Icon /></span>
     <h1 className={!section ? 'section-title' : undefined} ref={heading} tabIndex={-1}>{title}</h1>
     <p className="page-subtitle">{subtitle}</p>
@@ -158,7 +158,7 @@ function Settings({ page, settings, onSave, onTheme, onAppearance, updateAvailab
       {settings.motion ? <GlassSegmented className="startup-segments" aria-label="Стартовый экран" options={['Камеры','План','Последний']} value={['cameras','plan','last'].indexOf(settings.start)} onChange={index=>onAppearance('start',['cameras','plan','last'][index])} intensity={settings.glass?2:1}/>
         : <div className="native-start" role="group" aria-label="Стартовый экран">{['Камеры','План','Последний'].map((label,index)=><button key={label} aria-pressed={settings.start===['cameras','plan','last'][index]} onClick={()=>onAppearance('start',['cameras','plan','last'][index])}>{label}</button>)}</div>}
     </section>}
-    {page==='about' && <section className="surface"><div className="section-row"><span className="backstage-logo" aria-hidden="true"/><div><h2>Backstage</h2><p>Веб-версия · 0.4.7</p></div></div><p className="body-copy">Независимое некоммерческое приложение для сотрудников театра. Не является официальным программным продуктом театра.</p>
+    {page==='about' && <section className="surface"><div className="section-row"><span className="backstage-logo" aria-hidden="true"/><div><h2>Backstage</h2><p>Веб-версия · 0.4.8</p></div></div><p className="body-copy">Независимое некоммерческое приложение для сотрудников театра. Не является официальным программным продуктом театра.</p>
       <p className="field-help">Чтобы добавить на главный экран iPhone: в Safari откройте меню «Поделиться», затем «На экран “Домой”».</p>
       {updateAvailable && <button className="secondary-button" onClick={activateUpdate}><RefreshCw size={18}/>Обновить веб-приложение</button>}
     </section>}
