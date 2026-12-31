@@ -160,7 +160,7 @@ function Settings({ page, settings, onSave, onTheme, onAppearance, updateAvailab
       {settings.motion ? <GlassSegmented className="startup-segments" aria-label="Стартовый экран" options={['Камеры','План','Последний']} value={['cameras','plan','last'].indexOf(settings.start)} onChange={index=>onAppearance('start',['cameras','plan','last'][index])} intensity={settings.glass?2:1}/>
         : <div className="native-start" role="group" aria-label="Стартовый экран">{['Камеры','План','Последний'].map((label,index)=><button key={label} aria-pressed={settings.start===['cameras','plan','last'][index]} onClick={()=>onAppearance('start',['cameras','plan','last'][index])}>{label}</button>)}</div>}
     </section>}
-    {page==='about' && <section className="surface"><div className="section-row"><span className="backstage-logo" aria-hidden="true"/><div><h2>Backstage</h2><p>Веб-версия · 1.0.5</p></div></div><p className="body-copy">Независимое некоммерческое приложение для сотрудников театра. Не является официальным программным продуктом театра.</p>
+    {page==='about' && <section className="surface"><div className="section-row"><span className="backstage-logo" aria-hidden="true"/><div><h2>Backstage</h2><p>Веб-версия · 1.0.6</p></div></div><p className="body-copy">Независимое некоммерческое приложение для сотрудников театра. Не является официальным программным продуктом театра.</p>
       <InstallGuide/>
       {updateAvailable && <button className="secondary-button" onClick={activateUpdate}><RefreshCw size={18}/>Обновить веб-приложение</button>}
       <AboutSupportButton onClick={onSupport}/>
@@ -190,6 +190,7 @@ function App() {
   const firstTab=useRef(true);
   const routeShell=useRef(null);
   const outgoing=useRef(null);
+  const pendingRoute=useRef(null);
   const previousHeader=useRef(0);
   const route=tab+':'+(tab==='settings' ? settingsPage??'' : '');
   const referenceGlass=useReferenceGlass(settings.motion && settings.glass);
@@ -206,39 +207,58 @@ function App() {
       clearTimeout(outgoing.current);
       outgoing.current=null;
     }
+    pendingRoute.current=null;
     routeShell.current?.removeAttribute('data-route-exit');
+    routeShell.current?.querySelectorAll(':scope > .app-header > *, :scope > main > *').forEach(element=>{
+      element.style.removeProperty('--route-exit-opacity');
+      element.style.removeProperty('--route-exit-transform');
+    });
     previousHeader.current=0;
   },[]);
   const changeRoute=useCallback(apply=>{
-    cancelExit();
     const shell=routeShell.current;
     if(!shell || !settings.motion || expanded!==null || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      apply(); return;
+      cancelExit();apply();return;
     }
-    previousHeader.current=shell.firstElementChild?.offsetHeight ?? 0;
+    // A rapid second tap changes the pending destination without restarting
+    // the exit animation, or allowing a superseded route to briefly appear.
+    pendingRoute.current=apply;
+    if(outgoing.current!==null) return;
+    shell.querySelectorAll(':scope > .app-header > *, :scope > main > *').forEach(element=>{
+      const style=getComputedStyle(element);
+      element.style.setProperty('--route-exit-opacity',style.opacity);
+      element.style.setProperty('--route-exit-transform',style.transform);
+    });
     shell.setAttribute('data-route-exit','');
     outgoing.current=setTimeout(()=>{
       outgoing.current=null;
-      apply();
-    },180);
+      const content=shell.querySelector(':scope > main');
+      const transform=content && getComputedStyle(content).transform;
+      const offset=transform && transform!=='none' ? new DOMMatrixReadOnly(transform).m42 : 0;
+      previousHeader.current=(shell.firstElementChild?.offsetHeight ?? 0)+offset;
+      const next=pendingRoute.current;pendingRoute.current=null;
+      next?.();
+    },160);
   },[cancelExit,settings.motion,expanded]);
   useEffect(()=>cancelExit,[cancelExit]);
   useLayoutEffect(()=>{
     const shell=routeShell.current;
     const to=shell?.firstElementChild?.offsetHeight;
     if(to && previousHeader.current && settings.motion) {
-      shell.style.setProperty('--route-header-ratio', String(previousHeader.current/to));
+      // The gradient extends 68px below the header; use its full height.
+      shell.style.setProperty('--route-header-ratio', String((previousHeader.current+68)/(to+68)));
+      shell.style.setProperty('--route-content-offset', String(previousHeader.current-to)+'px');
     }
     previousHeader.current=0;
   },[route,settings.motion]);
   useEffect(()=>{
     if(!presented.stage) return;
-    const timer=setTimeout(()=>setPresented(current=>current.key===route ? {...current,stage:null} : current),790);
+    const timer=setTimeout(()=>setPresented(current=>current.key===route ? {...current,stage:null} : current),540);
     return ()=>clearTimeout(timer);
   },[route,presented.stage]);
   const selectTab=useCallback(index=>{
     const next=tabs[index];
-    if(!next || next===tab) { cancelExit(); return; }
+    if(!next || next===tab) { if(outgoing.current!==null) cancelExit(); return; }
     changeRoute(()=>{
       if(next!=='settings' && history.state?.backstageSettings) history.replaceState(null,'');
       if(next!=='settings') setSettingsPage(null);

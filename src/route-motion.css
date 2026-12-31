@@ -1,67 +1,52 @@
-/* Reference motion: leave the backdrop and dock in place, then reveal
-   the next header and its content in order. Never animate a root container. */
+/* Keep the backdrop, section frame and dock continuously visible.  Fade the
+   actual contents together, rather than leaving a blank frame between routes. */
 @media (prefers-reduced-motion: no-preference) {
   :root:not([data-motion=off]) .app-shell:is([data-route-enter], [data-route-exit]) {
-    --route-ease: cubic-bezier(.2, .65, .25, 1);
+    --route-ease: cubic-bezier(.22,.72,.24,1);
+    --route-geometry-duration: 460ms;
   }
 
-  .app-shell[data-route-exit] > .app-header > *,
-  .app-shell[data-route-exit] > main {
-    animation: backstage-route-fade-out 155ms ease-in forwards;
+  :root:not([data-motion=off]) .app-shell[data-route-exit] > .app-header > *,
+  :root:not([data-motion=off]) .app-shell[data-route-exit] > main > * {
+    animation: backstage-route-fade-out 155ms cubic-bezier(.4,0,.7,1) both;
   }
-  .app-shell[data-route-exit] > main {animation-delay: 24ms}
   @keyframes backstage-route-fade-out {
-    to {opacity:0}
+    from {opacity:var(--route-exit-opacity,1);transform:var(--route-exit-transform,none)}
+    to {opacity:.16;transform:var(--route-exit-transform,none)}
   }
 
-  .app-shell[data-route-enter]:not([data-route-exit]) > .app-header::before {
-    transform-origin: center top;
-    animation: backstage-route-header-height 310ms var(--route-ease) backwards;
+  /* Both edges move with the same timing: no snap in the boundary between
+     the large Settings header and the shorter media/detail headers. */
+  :root:not([data-motion=off]) .app-shell[data-route-enter] > .app-header::before {
+    transform-origin:center top;
+    animation:backstage-route-header-height var(--route-geometry-duration) var(--route-ease) backwards;
   }
   @keyframes backstage-route-header-height {
     from {transform:translateX(-50%) scaleY(var(--route-header-ratio,1))}
     to {transform:translateX(-50%) scaleY(1)}
   }
+  :root:not([data-motion=off]) .app-shell[data-route-enter] > main {
+    animation:backstage-route-content-height var(--route-geometry-duration) var(--route-ease) backwards;
+  }
+  @keyframes backstage-route-content-height {
+    from {transform:translateY(var(--route-content-offset,0px))}
+    to {transform:translateY(0)}
+  }
 
-  .app-shell[data-route-enter]:not([data-route-exit]) {
-    --route-content-delay: 105ms;
-    --route-row-step: 76ms;
+  :root:not([data-motion=off]) .app-shell[data-route-enter]:not([data-route-exit]) > .app-header > *,
+  :root:not([data-motion=off]) .app-shell[data-route-enter]:not([data-route-exit]) > main > * {
+    animation:backstage-route-reveal 440ms var(--route-ease) var(--route-delay,0ms) backwards;
   }
-  .app-shell[data-route-enter=tabs]:not([data-route-exit]) {
-    --route-content-delay: 82ms;
-    --route-row-step: 64ms;
-  }
-  .app-shell[data-route-enter]:not([data-route-exit]) > .app-header > * {
-    animation: backstage-route-reveal 285ms var(--route-ease) var(--route-delay, 12ms) backwards;
-  }
-  .app-header > h1 {--route-delay:38ms}
-  .app-header > .page-subtitle {--route-delay:64ms}
-
-  .app-shell[data-route-enter]:not([data-route-exit]) > main :is(
-    .settings-menu-row, .settings-stack:not(.settings-menu) > .surface > :not(.settings-stack),
-    .camera-traffic, .camera-list > .camera-card, .quiet-note,
-    .document-card .pdf-toolbar, .document-card .pdf-zoom, .document-card .pdf-scroll,
-    .document-card .pdf-footer, .document-card > .pdf-message
-  ) {
-    animation: backstage-route-reveal 315ms var(--route-ease)
-      calc(var(--route-content-delay) + var(--route-order,0) * var(--route-row-step)) backwards;
-  }
-  .app-shell[data-route-enter]:not([data-route-exit]) > main :is(.settings-menu-group,.settings-stack:not(.settings-menu) > .surface,.document-card) {
-    animation: backstage-route-surface 260ms ease 45ms backwards;
-  }
-  .settings-menu-row:nth-child(2), .settings-stack:not(.settings-menu) > .surface > :nth-child(2),
-  .camera-list > .camera-card, .document-card .pdf-zoom {--route-order:1}
-  .settings-menu-row:nth-child(3), .settings-stack:not(.settings-menu) > .surface > :nth-child(3),
-  .camera-list > .camera-card:nth-child(2), .document-card .pdf-scroll {--route-order:2}
-  .settings-menu-group:nth-child(2) .settings-menu-row, .settings-stack:not(.settings-menu) > .surface > :nth-child(n+4),
-  .quiet-note, .document-card .pdf-footer {--route-order:3}
+  /* A restrained stagger keeps labels and cards readable early and makes
+     the route feel like one movement, rather than several separate steps. */
+  .app-header > h1 {--route-delay:12ms}
+  .app-header > .page-subtitle {--route-delay:24ms}
+  .app-shell > main > * {--route-delay:18ms}
+  .app-shell > main > :nth-child(2) {--route-delay:30ms}
+  .app-shell > main > :nth-child(n+3) {--route-delay:42ms}
 
   @keyframes backstage-route-reveal {
-    from {opacity:0;transform:translateY(7px)}
+    from {opacity:.16;transform:translateY(4px)}
     to {opacity:1;transform:translateY(0)}
-  }
-  @keyframes backstage-route-surface {
-    from {opacity:0}
-    to {opacity:1}
   }
 }
